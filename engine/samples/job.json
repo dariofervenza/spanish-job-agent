@@ -1,0 +1,8 @@
+{
+  "company": " Example SL ",
+  "position": "Backend Developer",
+  "location": " Vigo ",
+  "salary": "30000-35000 EUR/year",
+  "required_knowledge": ["Go", "SQL"],
+  "technologies": ["Go", "PostgreSQL", "go"]
+}

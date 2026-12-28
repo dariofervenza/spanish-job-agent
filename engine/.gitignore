@@ -1,0 +1,9 @@
+# Cargo build artifacts
+/target/
+
+# Local environment and editor state
+.env
+.vscode/
+
+# Editor backup files
+*.rs.bk
