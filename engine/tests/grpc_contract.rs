@@ -11,7 +11,7 @@ use base_engine::grpc::NormalizeJobsRequest;
 use base_engine::infrastructure::grpc_server::start;
 use base_engine::infrastructure::in_memory_job_store::InMemoryJobStore;
 use base_engine::infrastructure::json_job_parser::JsonJobParser;
-use base_engine::settings::load_settings;
+use base_engine::settings::config::load_settings;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 use tonic::transport::Channel;

@@ -13,7 +13,7 @@ use crate::domain::ports::AbstractRawJobParser;
 use crate::infrastructure::grpc_server;
 use crate::infrastructure::in_memory_job_store::InMemoryJobStore;
 use crate::infrastructure::json_job_parser::JsonJobParser;
-use crate::settings::EngineSettings;
+use crate::settings::config::EngineSettings;
 
 /// The composed engine: the dispatcher plus the transient store handle.
 ///

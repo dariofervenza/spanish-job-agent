@@ -1,5 +1,5 @@
 //! Settings-layer tests: the engine section of config.yaml loads into typed settings.
-use base_engine::settings::{load_settings, EngineSettings, LogLevel, SettingsError};
+use base_engine::settings::config::{load_settings, EngineSettings, LogLevel, SettingsError};
 use std::fs;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};

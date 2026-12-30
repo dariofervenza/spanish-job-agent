@@ -5,7 +5,7 @@
 use std::path::PathBuf;
 
 use base_engine::di;
-use base_engine::settings::{load_settings, LogLevel};
+use base_engine::settings::config::{load_settings, LogLevel};
 
 const USAGE: &str = "usage: base-engine [--health] [--config PATH]";
 

@@ -4,3 +4,4 @@
 pub mod error;
 pub mod job;
 pub mod ports;
+pub mod task_type;

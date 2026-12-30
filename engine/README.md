@@ -23,7 +23,7 @@ Build note: the `.proto` contract is compiled by `tonic-prost-build`, which requ
 ## Layout (the seven layers)
 
 - `proto/normalization.proto` — the single source of truth for the Rust↔Go contract; the raw job crosses as a JSON-string field.
-- `src/domain/` — pure, synchronous: the `Job` aggregate, `RawJob` + normalization rules, typed `DomainError` (validation plus the four model-failure categories), and the ports (`RawJobParser`, `JobStorePort`). No I/O, no async runtime, no serialization.
+- `src/domain/` — pure, synchronous: the `Job` aggregate, `RawJob` + normalization rules, the `TaskType` capability registry (feature #3), typed `DomainError` (validation plus the four model-failure categories), and the ports (`RawJobParser`, `JobStorePort`). No I/O, no async runtime, no serialization.
 - `src/infrastructure/` — the real adapters: JSON parser, mutex-guarded in-memory store, gRPC server runtime/bootstrap. All async lives here.
 - `src/dto/` + `src/application/` — pure data contracts (commands/queries/events in, acks out) and the dispatcher (`handle_command` / `handle_event` / `handle_query`) with the normalization use case. Batch normalization is fail-fast/atomic: every job is parsed and normalized before any is stored, so one invalid job fails the whole call with no partial results or store writes.
 - `src/api/` — transport-only tonic handlers and the error mapping: validation → `INVALID_ARGUMENT`; `model_unavailable` → `UNAVAILABLE`; `model_timeout` → `DEADLINE_EXCEEDED`; `invalid_model_output` / `model_refused` → `INTERNAL` (meaningful message); unexpected infrastructure error → `INTERNAL` (fixed generic message, never internals).
