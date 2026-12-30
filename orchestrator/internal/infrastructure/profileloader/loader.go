@@ -206,15 +206,17 @@ func (s *skillWire) UnmarshalYAML(node *yaml.Node) error {
 		s.Name = strictString(name)
 		return nil
 	case yaml.MappingNode:
+		// strictString fields keep the object branch type-strict like every
+		// other string in the schema (`name: 42` fails, never coerces).
 		var raw struct {
-			Name        string `yaml:"name"`
-			Proficiency string `yaml:"proficiency"`
+			Name        strictString `yaml:"name"`
+			Proficiency strictString `yaml:"proficiency"`
 		}
 		if err := node.Decode(&raw); err != nil {
 			return errors.New("invalid skill object")
 		}
-		s.Name = strictString(strings.TrimSpace(raw.Name))
-		s.Proficiency = strictString(strings.TrimSpace(raw.Proficiency))
+		s.Name = raw.Name
+		s.Proficiency = raw.Proficiency
 		return nil
 	default:
 		return errors.New("skill must be a string or {name, proficiency}")
@@ -230,9 +232,11 @@ type targetsWire struct {
 }
 
 type salaryMinWire struct {
-	Amount   *float64     `yaml:"amount"`
-	Currency strictString `yaml:"currency"`
-	Period   strictString `yaml:"period" validate:"omitempty,oneof=day month year"`
+	Amount *float64 `yaml:"amount"`
+	// Pointers distinguish an absent field (default) from a present-but-empty
+	// one (schema error), like linksWire.
+	Currency *strictString `yaml:"currency"`
+	Period   *strictString `yaml:"period" validate:"omitempty,oneof=day month year"`
 }
 
 type roleFocusWire struct {
@@ -512,11 +516,17 @@ func mapSalaryMin(w salaryMinWire) (domain.SalaryMin, error) {
 		}
 		s.Amount = amount
 	}
-	if w.Currency != "" {
-		s.Currency = string(w.Currency)
+	if w.Currency != nil {
+		if *w.Currency == "" {
+			return s, validationError("targets.salary_min.currency: must be a non-empty string")
+		}
+		s.Currency = string(*w.Currency)
 	}
-	if w.Period != "" {
-		s.Period = string(w.Period)
+	if w.Period != nil {
+		if *w.Period == "" {
+			return s, validationError("targets.salary_min.period: must be one of day, month, year")
+		}
+		s.Period = string(*w.Period)
 	}
 	return s, nil
 }
@@ -576,8 +586,6 @@ func ruleMessage(fe validator.FieldError) string {
 		return "required"
 	case "oneof":
 		return "must be one of " + strings.ReplaceAll(fe.Param(), " ", ", ")
-	case "gt":
-		return "must be greater than " + fe.Param()
 	default:
 		return "invalid"
 	}

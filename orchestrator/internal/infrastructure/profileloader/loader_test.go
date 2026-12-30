@@ -133,6 +133,8 @@ func TestInvalidProfilesFieldPathedErrors(t *testing.T) {
 		{"empty end date", "identity:\n  name: \"Dario\"\nexperience:\n  - end: \"\"\n", "experience[0].end", "date", ""},
 		{"bad cv extension", "identity:\n  name: \"Dario\"\ncv:\n  - \"cv.doc\"\n", "cv[0]", ".pdf", "cv.doc"},
 		{"empty link value", "identity:\n  name: \"Dario\"\n  links:\n    github: \"\"\n", "identity.links.github", "non-empty", ""},
+		{"empty salary currency", "identity:\n  name: \"Dario\"\ntargets:\n  salary_min:\n    currency: \"\"\n", "targets.salary_min.currency", "non-empty", ""},
+		{"empty salary period", "identity:\n  name: \"Dario\"\ntargets:\n  salary_min:\n    period: \"\"\n", "targets.salary_min.period", "one of", ""},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -169,6 +171,7 @@ func TestInvalidProfilesSanitizedGenericErrors(t *testing.T) {
 		{"unknown key in identity", "identity:\n  name: \"Dario\"\n  nickname: \"SENTINEL-KEY-5\"\n", "SENTINEL-KEY-5"},
 		{"unknown key in exclusion entry", "discretion:\n  excluded_organizations:\n    - name: \"Acme\"\n      phone: \"SENTINEL-KEY-6\"\n", "SENTINEL-KEY-6"},
 		{"unknown key in role_focus", "targets:\n  role_focus:\n    title: \"Dev\"\n    level: \"SENTINEL-KEY-7\"\n", "SENTINEL-KEY-7"},
+		{"skill name wrong type", "identity:\n  name: \"Dario\"\nskills:\n  - name: 42\n", "42"},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {

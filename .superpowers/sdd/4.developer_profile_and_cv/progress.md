@@ -21,6 +21,18 @@
 - Task 3 → di/callers: changing `Compose`'s return type ripples to `main.go`,
   `cli_test.go`, `di_test.go` (the plan's task-5 caller adaptations, profile
   portion). Resolved by adapting all three (see Ruling D).
+- Task 4 → Task 5: Task 5 consumes `cvparsers.New() *Extractor` implementing
+  `domain.AbstractCvTextExtractor` (Task 1's port, stub-proven) +
+  `domain.CvExtractionError`/`CvFailure*` classes. Names match exactly; no
+  conflict. `di` already returns `*Composition` (Ruling D pulled the caller
+  adaptations forward) — only `CvTexts`/`Warnings` + the extraction loop
+  remain for Task 5.
+- Task 5 → Task 6: privacy tests consume `Composition{CvTexts, Warnings}` +
+  `Policy.Check`; plan-review blocker 2 (the self-contradictory
+  "materialized profile carries no sentinel" assertion) is applied — deleted.
+- Plan file-map staleness: Tasks 5/6 cite `settings.LoadProfile` — superseded
+  by the owner's profileloader restructure (Ruling D); the tests call
+  `profileloader.New().Load` instead.
 
 ## Rulings (decisions the plan/review left open or got wrong vs the real code)
 
@@ -85,18 +97,29 @@
   value leaves the placeholder (an empty `DEVELOPER_NAME` must not blank the
   required `identity.name`). Cost if wrong: an owner cannot intentionally blank a
   string field via `.env` — but that would produce an invalid profile anyway.
-- **Ruling K (identity.name validated LAST):** the plan's acceptance-3 test
-  bodies each isolate ONE section's violation but omit the required
-  `identity.name` (e.g. `employed without employer` is just
-  `employment_status:\n  currently_employed: true`). An identity-first loader
-  reports "identity.name: required" for all of them, failing 12 cases. Rather
-  than rewrite 12 contract-test bodies, `loadProfile` validates the present
-  sections first and enforces `identity.name` last, so each section's error
-  surfaces in isolation and every case passes as written. Deterministic and
-  spec-compliant (the spec fixes no validation precedence). Cost if wrong: a
-  profile with BOTH a section violation and a missing name reports the section
-  error — acceptable; the alternative (edit the acceptance tests) was the
-  riskier deviation.
+- **Ruling K (identity.name validated LAST — SUPERSEDED by the B rewrite):**
+  the B loader's validator/v10 checks struct fields in order, so `identity.name`
+  surfaces first; the section acceptance-test bodies carry a valid
+  `identity.name` instead (see the Task 3 REWRITE record).
+- **Ruling L (DOCX namespace check — plan-review finding 6):** the docx walker
+  compares the FULL `xml.Name{Space: wNS, Local: "t"/"p"}` (the prose governs
+  the sketch), so a stray `t`/`p` element in another namespace is not captured.
+- **Ruling M (corrupt vs extraction_failed mapping):** PDF — `pdf.Open` failure
+  → `corrupt` (container/header/xref parse); `GetPlainText` failure →
+  `extraction_failed` (extraction inside an opened document); the library's
+  panic-recovered "malformed PDF" edge lands in `extraction_failed` (both are
+  non-fatal degrade classes; the warning carries the class). DOCX — zip-open
+  failure / absent `word/document.xml` / `xml.SyntaxError` → `corrupt`; other
+  decoder errors → `extraction_failed` (satisfies the plan's prose AND sketch
+  without string-matching library messages).
+- **Ruling N (test-package conventions):** the new di test files
+  (`profile_pipeline_test.go`, `privacy_test.go`) are internal `package di`
+  (Ruling G; `di_test.go` is `package di` and its `writeStartup` helper is
+  shared); the extractor tests are external `package cvparsers_test` (new
+  package, the plan's choice). All testify (owner directive). The plan's
+  `TestComposeInjectsPolicyBuiltFromProfile` /
+  `TestComposeFatalOnMissingAndInvalidProfile` already live in `di_test.go`
+  (Task 3) — kept there, not duplicated.
 
 ## Tasks
 
@@ -199,6 +222,124 @@
     rejected. Type-strictness is RESTORED (strictString). Semantic errors keep
     field paths. This deviates from spec acceptance 2/3's "every error names the
     field path" for the decode-level class — flagged for the owner.
-  - GATE: `go test ./...` all ok, `gofmt -l .` empty, `go vet ./...` clean,
-    `golangci-lint run ./...` **0 issues** (cyclop kept ≤10 via the mapX phase
-    helpers; gocritic hugeParam/sloppyReassign fixed), smoke `config valid`.
+   - GATE: `go test ./...` all ok, `gofmt -l .` empty, `go vet ./...` clean,
+     `golangci-lint run ./...` **0 issues** (cyclop kept ≤10 via the mapX phase
+     helpers; gocritic hugeParam/sloppyReassign fixed), smoke `config valid`.
+- **Task 4: complete** (`cvparsers` — deterministic PDF+DOCX extraction behind
+  the `AbstractCvTextExtractor` port). RED: `go test
+  ./internal/infrastructure/cvparsers/` → "no non-test Go files" (feature
+  missing, correct reason). GREEN: `internal/testfixtures/` (test-only REAL
+  generators: `WriteMinimalPDF` hand-assembled PDF 1.4 with computed xref
+  offsets; `WriteMinimalDocx` = zip of `[Content_Types].xml` + `_rels/.rels` +
+  `word/document.xml`) + `internal/infrastructure/cvparsers/` (`Extractor` +
+  `New` + `Extract`: ctx-unwrapped check → Stat → Open → extension dispatch;
+  `pdf.go` via `ledongthuc/pdf` `NewReader`+`GetPlainText`; `docx.go` via
+  stdlib zip+encoding/xml with the FULL-namespace w:t/w:p match — Ruling L;
+  class mapping per Ruling M). Both sentinel tests passed FIRST TRY — the
+  minimal PDF needs no generator adjustment; corrupt garbage bytes fail at
+  `pdf.Open` → `corrupt` as Ruling M predicted. One compile fix: the port is
+  `domain.AbstractCvTextExtractor` (Ruling E), not the plan's literal
+  `CvTextExtractor`. Owner rename: concrete adapter `Extractor` →
+  `CvExtractor` (same rule as `YamlProfileSource`: concrete adapters carry
+  descriptive names, the port keeps the `Abstract` prefix). Dependency added: `github.com/ledongthuc/pdf`
+  v0.0.0-20261209143936 (the plan's only networked step). Tests (testify,
+  external `package cvparsers_test`): PDF/DOCX sentinels, 4 failure classes +
+  no-content-echo, cancelled-ctx. `go test ./internal/infrastructure/cvparsers/`
+  → all PASS.
+- **Task 5: complete** (`di` startup pipeline — CV extraction + degrade). RED:
+  `go test ./internal/di/` → `comp.CvTexts undefined`. GREEN: `CvText{Ref,
+  Text}` + `CvWarning{Ref, Class}` types + `Composition` fields; `Compose` now
+  runs the extraction loop after the profile load — per-file degrade (typed
+  class via `errors.As`, else `extraction_failed`; `warn` log at the di edge
+  with ref + class only; `info` "cv extraction complete N of M"; `error` log
+  on profile rejection — the sanitized message IS the operator signal), then
+  policy + engine adapter as before. Callers were already adapted in Task 3
+  (main.go wrapper, `diComposeAdapter`), so no caller work remained. One
+  test-side bug fixed mid-GREEN: the pipeline tests wrote the CV fixtures into
+  their OWN tempdir while `writeStartup` puts config+profile in another — every
+  ref resolved not_found; fixed by placing fixtures in `filepath.Dir(cfg)` (the
+  spec OQ-8 base). Tests (testify, `package di`):
+  `TestComposeExtractsBothCVs` + `TestComposeDegradesOnBadCVsWithoutCrashing`
+  (acceptance 4/5 at pipeline level, real generated DOCX fixtures).
+  `go test ./internal/di/ ./internal/presentation/` → ok.
+- **Task 6: complete** (acceptance-9 privacy sweep). `internal/di/privacy_test.go`
+  (`package di`, testify): eight sentinels planted in `identity.name`,
+  `summary`, `exclusion_notes`, `excluded_organizations[0]` name+domains, and
+  `current_employer` name+domains, plus a CV-content sentinel; exercised across
+  the success / validation-failure / extraction-failure paths against every
+  leak surface (captured stdout+stderr during `Compose`, warnings, the
+  `ExclusionDecision`s an audit row would carry, the validation message);
+  asserts the content-free `Entry` (`excluded_organizations[0]` /
+  `current_employer`) and that the CV text reaches ONLY
+  `Composition.CvTexts`. Plan-review blocker 2 applied: the self-contradictory
+  "materialized profile carries no sentinel" assertion is omitted (the profile
+  is the data carrier, not a leak surface). All three tests passed FIRST RUN —
+  no leak to fix. GATE: `go test ./...` all ok, `gofmt -l .` empty,
+  `go vet ./...` clean, `golangci-lint run ./...` 0 issues, smoke `config
+  valid` with the real pipeline milestones (`cv extraction complete
+  extracted=1 total=1` — the REAL resume.docx parsed by the real parser; logs
+  carry counts/paths only). `go mod tidy` run (validator/v10 + ledongthuc/pdf
+  now direct requires).
+- **Owner interruption (IDE SonarQube, go:S3776):** `walkDocx` cognitive
+  complexity 18 > 15 → split into `walkDocx` (thin loop) + `docxDecodeError` +
+  `collectDocxToken` + `topOf`; behavior identical (cvparsers tests green
+  before and after). The repo has NO Sonar config — it is IDE-side tooling;
+  the repo gate remains golangci-lint. The tooltip's "+9 locations" are not
+  visible from here (likely pre-existing test-table code) — flagged to the
+  owner. Same pass: errcheck DOES flag deferred `Close` under this repo's v2
+  config (no std-error-check preset) → explicit
+  `defer func() { _ = X.Close() }()` in extractor.go/docx.go.
+- **Final review: self-review (no subagent tool — owner banned them; no git —
+  the review-package script is git-based and unusable).** Findings acted on:
+  (1) `escapePDFString` over-escaped `%` → `\%` (undefined PDF escape; `%` is
+  only special outside literal strings; the plan pins exactly `\`, `(`, `)`) —
+  fixed; (2) the two errcheck Close fixes above. No open Critical/Important.
+  Final: minor (deferred): no enforcing test that production code never
+  imports `internal/testfixtures` (plan-review minor note; the architecture
+  scanner skips non-layer packages and the spec does not require it).
+- **Owner debug-dump round (post-task-6):** the owner appended `cvTexts` to
+  the di info log to dump the extraction for review. That exact line (a) as an
+  ORPHAN arg fails `go vet` → reds the whole `go test` gate; (b) even keyed,
+  CV text in the log stream fails `TestPrivacySuccessPath` (the acceptance-9
+  sweep). Reverted to counts-only and explained: the dump must live outside
+  the log stream, not inside it.
+- **mc:Fallback dedupe (real-file bug found via that dump):** the owner's real
+  resume.docx (text-box export) wraps every text box in `mc:AlternateContent`
+  with `mc:Choice` + `mc:Fallback` mirror pairs — probe: 327 w:t nodes inside
+  Fallback, 327 outside (exact mirror). The walker read both sides → every
+  block doubled. TDD: fixture `WriteMinimalDocxWithCompatFallback` +
+  `TestExtractDOCXXORCompatFallback` (RED: 2 occurrences, want 1); walker now
+  skips mc:Fallback subtrees (`inFallback` over the element stack) → GREEN.
+  Real-file probe (throwaway, counts only, deleted): PROFESSIONAL PROFILE /
+  EDUCATION / WORK EXPERIENCE / "Página 2 de 2" now ×1 each (were ×2), 2725
+  runes. Fixture refactor: `writeDocxParts`/`writeParagraph`/`docxDocument`
+  shared by both generators. GATE: gofmt empty, vet 0, `go test ./...` all ok,
+  golangci-lint 0, smoke `config valid`.
+- **Opt-in CV dump (owner request, 2026-12-31):** `JOB_AGENT_CV_DUMP=1` makes
+  `Compose` log every extracted CV text (one Info line, keyed `texts`). Off by
+  default so the default log stream stays content-free and the acceptance-9
+  sweep stays meaningful; TDD: `TestComposeCvDumpEnvGate` (off-by-default
+  subtest + opt-in subtest, RED→GREEN). Owner chose the log-stream route after
+  the tradeoff was explained (vet/privacy-sweep constraints of an unconditional
+  dump); the env switch keeps it a deliberate per-run choice. Deviation from
+  the logging standard's "no level, debug included" letter is owner-accepted
+  when the switch is set. GATE re-run: all green; opt-in fires once on the
+  real profile (verified by line count, content not re-ingested).
+- **Review-fix pass (owner "fix all", 2026-12-31):** all five senior-review
+  findings fixed, each behavior case TDD'd RED→GREEN:
+  1. skill-object branch decodes into `strictString` fields —
+     `skills: [{name: 42}]` now rejected (generic decode message); new
+     generic-table case.
+  2. DOCX walker keeps `w:tab`→tab and `w:br`/`w:cr`→newline
+     (`writeRunLayout`, under the fallback skip); new fixture
+     `WriteMinimalDocxWithTabsAndBreaks` + `TestExtractDOCXKeepsTabsAndBreaks`
+     (RED showed the glued words "…TABBED" / "LINEBREAK").
+  3. `salary_min.currency`/`period` are `*strictString` pointers;
+     present-but-empty rejected with field-pathed messages in `mapSalaryMin`;
+     two new field-path table cases.
+  4. `captureStreams` restores stdout/stderr via `defer` (panic-safe).
+  5. dead `case "gt"` arm deleted from `ruleMessage`.
+  Cyclop: the nested switch pushed `collectDocxToken` to 12 → extracted pure
+  same-file helpers `captures` + `writeRunLayout` → back under 10.
+  GATE: gofmt empty, vet 0, `go test ./...` 10/10 ok, golangci-lint 0 issues,
+  smoke `config valid`.
