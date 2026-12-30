@@ -8,8 +8,8 @@ use std::sync::Arc;
 use crate::api::normalization::NormalizationServiceImpl;
 use crate::application::dispatcher::Dispatcher;
 use crate::application::normalization::NormalizationUseCase;
-use crate::domain::ports::JobStorePort;
-use crate::domain::ports::RawJobParser;
+use crate::domain::ports::AbstractJobStore;
+use crate::domain::ports::AbstractRawJobParser;
 use crate::infrastructure::grpc_server;
 use crate::infrastructure::in_memory_job_store::InMemoryJobStore;
 use crate::infrastructure::json_job_parser::JsonJobParser;
@@ -23,7 +23,7 @@ pub struct ComposedEngine {
     /// The application dispatcher every api call routes through.
     pub dispatcher: Dispatcher,
     /// The transient, in-memory job store (lost on process exit).
-    pub job_store: Arc<dyn JobStorePort>,
+    pub job_store: Arc<dyn AbstractJobStore>,
 }
 
 /// Builds the object graph: real adapters into domain ports, into the
@@ -33,8 +33,8 @@ pub struct ComposedEngine {
 /// feature; settings drive startup through [`serve`].
 #[must_use]
 pub fn build() -> ComposedEngine {
-    let job_store: Arc<dyn JobStorePort> = Arc::new(InMemoryJobStore::new());
-    let raw_job_parser: Arc<dyn RawJobParser> = Arc::new(JsonJobParser);
+    let job_store: Arc<dyn AbstractJobStore> = Arc::new(InMemoryJobStore::new());
+    let raw_job_parser: Arc<dyn AbstractRawJobParser> = Arc::new(JsonJobParser);
     let dispatcher = Dispatcher::new(NormalizationUseCase::new(
         raw_job_parser,
         Arc::clone(&job_store),

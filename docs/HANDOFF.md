@@ -60,6 +60,12 @@ Every one of the 24 spec reviews surfaced a real problem (a cross-spec contradic
 
 **Plan reviews:** 18 APPROVED WITH MINOR NOTES (0 blockers); 6 CHANGES REQUESTED (#4, #7, #12, #13, #18, #22) — **all plan-level findings, flagged in the reviews, not rewritten into the plans** (per the "solve problems later in implementation" directive; rewriting 1000+ line plans × 24 isn't sustainable). The 6 CHANGES-REQUESTED items are in §4 (REQUIRED reconciliations) where they're cross-plan; the rest are in each plan's own review.
 
+**Post-implementation amendments (owner review, 2026-12-30):**
+
+- **#1 wire contract — merged the two RPCs into ONE list-only RPC** (`NormalizeJobs`): the single case is a one-element batch; the atomicity/order contract is identical for every N; N=0 → empty output (pinned clause). #1's spec carries the dated amendment in its "gRPC API contract" section. **#2's `EnginePort` is unchanged** — its adapter maps `NormalizeJob` onto a one-element batch (the port boundary is what made the merge cheap); #2's spec needs no edit.
+- **Leveled logging landed in both binaries** (owner review): a `logging:` section (`level: debug|info|warn|error`, default `info`; invalid → startup error naming `logging.level`) in the shared `config.yaml`, read by BOTH binaries. Rust: `log`+`fern` → stderr; Go: `log/slog` (stdlib) → stderr, installed by `di.Compose`. **CLI contract output stays direct writes** (health `ok` on stdout, `error:` diagnostics on stderr, `config valid`) — results/diagnostics, not logs; stdout is never a log stream. ⚠️ **Flag for #3:** this adds a tenth top-level section beyond #3's nine — #3's schema owner must absorb `logging` (and its Go-side acceptance list already does).
+- **Go module moved to `orchestrator/`** (owner review, 2026-12-30): each component now has a dedicated folder (`engine/` Rust, `orchestrator/` Go). Module path is now `github.com/dariofervenza/spanish-job-agent/orchestrator` (resolves plan #2's BD#1 alternative); every import path, the proto `go_package`, and `engine/proto/buf.gen.yaml`'s `out:` were updated and the Go code regenerated. #2's spec fixed no module location (its OQ-1 left it open), so no spec edit; run Go commands from `orchestrator/` (`go test ./...`, `go run ./cmd/job-agent --config ../engine/config.yaml config`).
+
 ---
 
 ## 3. The safety invariants that span the set (the implementer's spine — preserve these)
@@ -132,6 +138,7 @@ These were deliberately **not** landed (they're contingent on per-portal investi
 - **#2 `graph` subcommand** (#22 OQ-1): the graph is exposed via `HandleQuery` (consumed by #18/#9/#17); an optional dedicated `graph` CLI is a #2-skeleton extension, flagged not landed.
 - **#6 draft `disposition`/events table** (#19 OQ-5/OQ-8): the single-contact-row default stands (YAGNI); a multi-touch events table is a contingent #6 amendment.
 - **#6 send-claim/in-flight marker** (#21 OQ-8): the residual cross-process double-send window is honestly flagged; a claim/in-flight marker would be a #6 amendment, not assumed.
+- **#1 transient Rust `JobStore` retirement** (owner decision 2026-12-30, review finding 3): the engine's in-memory store is unbounded by design (tens of KB per portal-scale night) and is a Feature-1 parity artifact + test observation seam. **#6's spec/plan do not currently mention it** — when #6 lands Go/SQLite as the durable store, its implementer must decide cap-or-remove the Rust store (removal is the owner's stated preference once offers are stored in SQLite). The store's doc comment carries the same flag.
 
 ---
 
@@ -139,7 +146,7 @@ These were deliberately **not** landed (they're contingent on per-portal investi
 
 The plans are written against the **planned state** of their predecessors (the repo still holds only the flat Feature-1 Rust normalizer in `engine/src/lib.rs`). Build in dependency order (#1 → #24); each plan's header lists its dependencies + the atomic task-ordering. The first real milestone is **#13 (InfoJobs connector)** — the first point the app reads *real* job offers. The full system is functional only when all 24 land (per the owner: "once all plans are implemented it should be functional — I leave it working in the morning and have my results at night").
 
-**Final goal (the app's purpose):** a software-developer job ≥ €45k/yr, remote/hybrid, Vigo area — discovered autonomously (max exploration of Spain/EU + US startups beyond LinkedIn), scored against your profile, with personalized language-matched (ES/EN) outreach drafts that you explicitly edit + approve + send (never automatic), while never targeting your current employer or its providers/affiliates (discretion).
+**Final goal (the app's purpose):** a software-developer job at or above the configured salary floor, remote/hybrid, Vigo area — discovered autonomously (max exploration of Spain/EU + US startups beyond LinkedIn), scored against your profile, with personalized language-matched (ES/EN) outreach drafts that you explicitly edit + approve + send (never automatic), while never targeting your current employer or its providers/affiliates (discretion).
 
 ---
 

@@ -1,0 +1,129 @@
+# developer_profile.yaml — person-owned. Single source of truth for WHO the app
+# searches for and writes to (spec #4). config.yaml carries NO targets/discretion
+# (spec #3 person-owned boundary, mechanically enforced there).
+#
+# NOTE: this is an anonymized TEMPLATE. The name, current employer, base
+# location, and salary floor below are PLACEHOLDERS — your real values live in
+# the gitignored developer_data/.env (see .env.example); #4 overrides these
+# placeholders from .env at startup when that file exists. Discretion (never
+# contact your current employer) is enforced from employment_status +
+# excluded_organizations below.
+
+identity:
+  name: "Alex Rivera" # PLACEHOLDER — replace with your real name
+  headline: "Software Developer | Backend, Systems & Applied AI"
+  base_location: "Springfield"
+  # links intentionally omitted from this default profile (no personal handles).
+  # Add github / linkedin / portfolio here if you want them carried.
+
+summary: |
+  Software Developer focused on applied AI, backend engineering, and systems
+  programming. Experience building Python and Rust services, LLM agents, RAG
+  pipelines, and industrial automation tools; expanding into modern frontend
+  (React, TypeScript) and Go backend services. Skilled at translating complex
+  operational requirements into secure, maintainable software. Industrial
+  engineering background — approaches AI through the lens of systems reliability
+  and LEAN efficiency.
+
+employment_status:
+  currently_employed: true
+  current_employer:
+    name: "Acme Corp"
+
+discretion:
+  # NEVER contact these (also enforced implicitly via employment_status above).
+  # Add providers/affiliates of the current employer here as they are identified.
+  excluded_organizations:
+    - name: "Acme Corp"
+  exclusion_notes: "Never contact the current employer or its providers/affiliates. Keep the search private."
+
+experience:
+  - title: "Software Developer"
+    organization: "Acme Corp"
+    start: "2024-11"
+    end: "present"
+    achievements:
+      - "Designed and deployed LLM multi-agent systems for automated test-case generation (vLLM, A2A, MCP), reducing manual creation effort by 34%."
+      - "Architected a production RAG pipeline with Milvus hybrid dense/lexical search (95%+ retrieval accuracy)."
+      - "Integrated Jira and GitLab through secure per-user MCP/API services with fine-grained access control."
+      - "Built Apache Hop ETL pipelines, PostgreSQL schemas, and Grafana dashboards for project metrics and monitoring."
+      - "Refactored core logic following SOLID / hexagonal (ports & adapters) architecture to improve scalability and onboarding."
+    technologies: ["Python", "Rust", "FastAPI", "Milvus", "PostgreSQL", "vLLM", "Langchain", "MCP", "Grafana", "Apache Hop"]
+  - title: "Methods Engineer / Internal Developer"
+    organization: "DINAK S.A."
+    start: "2019-06"
+    end: "2024-11"
+    achievements:
+      - "Built Flask, PyQt5, and Rust tools for production planning, quality management, and ERP data visualization."
+      - "Automated data collection, validation, reporting, and scheduling workflows, reducing production lead time."
+      - "Owned the end-to-end lifecycle of a production scheduler using FastAPI + Rust for heavy computation."
+    technologies: ["Python", "Flask", "PyQt5", "Rust", "FastAPI", "PostgreSQL"]
+
+projects:
+  - name: "speech-rs (Speech-to-Intent Engine)"
+    description: "High-performance continuous audio listener in Rust using ONNX Runtime (CUDA) for local speech recognition (Nvidia Canary ASR); resamples audio and extracts speech in real time."
+    technologies: ["Rust", "ONNX Runtime", "CUDA", "ASR"]
+  - name: "burndown_rs"
+    description: "Python + Rust interop: heavy computation (burndown analysis) implemented in Rust and called from Python."
+    technologies: ["Rust", "Python"]
+  - name: "event-driven-app"
+    description: "Event-driven architecture with Kafka (Python), integration-tested with fakes."
+    technologies: ["Python", "Kafka"]
+  - name: "spanish-job-agent"
+    description: "Autonomous job-search assistant: Rust gRPC engine + Go orchestrator (this repo)."
+    technologies: ["Rust", "Go", "gRPC"]
+
+education:
+  - degree: "Master's Degree in Data Science"
+    institution: "UOC (Universitat Oberta de Catalunya)"
+    end: "2025"
+  - degree: "Degree in Industrial Chemical Engineering"
+    institution: "Universidad de Vigo"
+    end: "2022"
+
+skills:
+  - Python
+  - Rust
+  - Go
+  - SQL
+  - JavaScript
+  - TypeScript
+  - FastAPI
+  - Pydantic
+  - SQLAlchemy
+  - Axum
+  - Langchain
+  - MCP
+  - vLLM
+  - scikit-learn
+  - PostgreSQL
+  - Milvus
+  - MongoDB
+  - Docker
+  - Git
+  - GitLab CI
+  - Linux
+  - Grafana
+  - Apache Hop
+  - Polars
+
+spoken_languages: ["Spanish", "English"]
+
+targets:
+  salary_min:
+    amount: 10000
+    currency: EUR
+    period: year
+  locations: ["Springfield"]
+  work_modes: ["remote", "hybrid"]
+  role_focus:
+    title: "Software Developer"
+    technologies: ["Python", "Go", "Rust"]
+  geographies: ["Spain", "EU", "US startups"]
+
+# CV files for ingestion (spec #4). Paths resolve against THIS file's directory
+# (developer_data/), so resume.docx sits beside this profile. Gitignored — the
+# real resume is person-owned and never committed; #4 degrades gracefully when
+# it is absent (fresh clone).
+cv:
+  - "resume.docx"

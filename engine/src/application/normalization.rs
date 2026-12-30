@@ -4,19 +4,22 @@ use std::sync::Arc;
 
 use crate::domain::error::DomainError;
 use crate::domain::job::Job;
-use crate::domain::ports::{JobStorePort, RawJobParser};
+use crate::domain::ports::{AbstractJobStore, AbstractRawJobParser};
 
 /// Normalizes raw job JSON payloads through the parser port and records
 /// normalized jobs in the store port.
 pub struct NormalizationUseCase {
-    raw_job_parser: Arc<dyn RawJobParser>,
-    job_store: Arc<dyn JobStorePort>,
+    raw_job_parser: Arc<dyn AbstractRawJobParser>,
+    job_store: Arc<dyn AbstractJobStore>,
 }
 
 impl NormalizationUseCase {
     /// Creates the use case from port-backed adapters.
     #[must_use]
-    pub fn new(raw_job_parser: Arc<dyn RawJobParser>, job_store: Arc<dyn JobStorePort>) -> Self {
+    pub fn new(
+        raw_job_parser: Arc<dyn AbstractRawJobParser>,
+        job_store: Arc<dyn AbstractJobStore>,
+    ) -> Self {
         Self {
             raw_job_parser,
             job_store,

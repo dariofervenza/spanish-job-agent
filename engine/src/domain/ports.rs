@@ -4,7 +4,7 @@ use crate::domain::error::DomainError;
 use crate::domain::job::{Job, RawJob};
 
 /// Parses a raw job JSON payload into domain [`RawJob`] values.
-pub trait RawJobParser: Send + Sync {
+pub trait AbstractRawJobParser: Send + Sync {
     /// Parses one raw job JSON string.
     ///
     /// # Errors
@@ -18,7 +18,7 @@ pub trait RawJobParser: Send + Sync {
 ///
 /// The store is not persistent and is lost on process exit; Rust stays
 /// stateless with respect to durable storage (Go owns SQLite).
-pub trait JobStorePort: Send + Sync {
+pub trait AbstractJobStore: Send + Sync {
     /// Appends a normalized job to the store.
     fn insert(&self, job: Job);
 

@@ -1,10 +1,10 @@
-//! JSON parsing adapter for the domain [`RawJobParser`] port.
+//! JSON parsing adapter for the domain [`AbstractRawJobParser`] port.
 
 use serde::Deserialize;
 
 use crate::domain::error::DomainError;
 use crate::domain::job::RawJob;
-use crate::domain::ports::RawJobParser;
+use crate::domain::ports::AbstractRawJobParser;
 
 /// Mirrors the domain [`RawJob`] for serde deserialization. Unknown input
 /// fields are ignored (no `deny_unknown_fields`); missing optional fields
@@ -26,7 +26,7 @@ struct RawJobDto {
 /// Parses raw job JSON payloads with serde into domain [`RawJob`] values.
 pub struct JsonJobParser;
 
-impl RawJobParser for JsonJobParser {
+impl AbstractRawJobParser for JsonJobParser {
     fn parse(&self, raw_job_json: &str) -> Result<RawJob, DomainError> {
         let dto: RawJobDto =
             serde_json::from_str(raw_job_json).map_err(|error| DomainError::Validation {
@@ -46,7 +46,7 @@ impl RawJobParser for JsonJobParser {
 #[cfg(test)]
 mod tests {
     use crate::domain::error::DomainError;
-    use crate::domain::ports::RawJobParser;
+    use crate::domain::ports::AbstractRawJobParser;
     use crate::infrastructure::json_job_parser::JsonJobParser;
 
     #[test]

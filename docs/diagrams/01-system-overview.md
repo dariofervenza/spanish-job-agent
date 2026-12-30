@@ -1,12 +1,12 @@
 # 01 — System overview: what the app IS and what it INCLUDES
 
-A personal **autonomous job-search assistant** for a software developer. Its final goal: a software-developer job **≥ €45k/year, remote or hybrid, Vigo area** (Python/Go/Rust; the CV is the final truth for fit). Left running in the morning, by night it has discovered real companies + job offers, structured them with AI, scored them against your profile, and **proposed** email drafts — you review, personalize, and explicitly approve + send. **Discretion is a hard requirement:** it never emails your current employer or its providers/affiliates.
+A personal **autonomous job-search assistant** for a software developer. Its final goal: a software-developer job **at or above the configured salary floor, remote or hybrid, Vigo area** (Python/Go/Rust; the CV is the final truth for fit). Left running in the morning, by night it has discovered real companies + job offers, structured them with AI, scored them against your profile, and **proposed** email drafts — you review, personalize, and explicitly approve + send. **Discretion is a hard requirement:** it never emails your current employer or its providers/affiliates.
 
 Two binaries, one DDD shape each: the **Rust `engine`** (gRPC brain — stateless: never reads user files, never persists, never sends, holds no credentials) and the **Go `job-agent`** (orchestration + data modelling + storage; CLI now, Fyne GUI later). Everything below is the v1 contract; the full state lives in `docs/HANDOFF.md` + the 24 specs.
 
 ```mermaid
 flowchart TB
-    owner["Owner — you: searching for a software-dev job (≥ €45k, remote/hybrid, Vigo area); discretion is a hard requirement (never email the current employer or its providers/affiliates)"]
+    owner["Owner — you: searching for a software-dev job (at or above the configured salary floor, remote/hybrid, Vigo area); discretion is a hard requirement (never email the current employer or its providers/affiliates)"]
 
     subgraph HOST["One machine — dev (plain processes) or prod (docker compose — see 06)"]
         subgraph GO["Go orchestrator — job-agent binary: orchestration + data modelling + storage"]

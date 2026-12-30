@@ -4,7 +4,7 @@ use base_engine::application::dispatcher::Dispatcher;
 use base_engine::application::normalization::NormalizationUseCase;
 use base_engine::domain::error::DomainError;
 use base_engine::domain::job::RawJob;
-use base_engine::domain::ports::RawJobParser;
+use base_engine::domain::ports::AbstractRawJobParser;
 use base_engine::dto::Command;
 use base_engine::dto::NormalizeJobsCommand;
 use base_engine::infrastructure::in_memory_job_store::InMemoryJobStore;
@@ -64,7 +64,7 @@ fn model_categories_map_per_the_table() {
 
 // A local fake port that fails in an "unexpected" way.
 struct FailingParser;
-impl RawJobParser for FailingParser {
+impl AbstractRawJobParser for FailingParser {
     fn parse(&self, _raw_job_json: &str) -> Result<RawJob, DomainError> {
         Err(DomainError::Unexpected)
     }

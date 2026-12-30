@@ -6,7 +6,7 @@
 
 ## Intent and why
 
-A personal, **autonomous** job-search assistant for a software developer (Python/Go/Rust) whose **final goal** is a software-developer job paying **≥ €45,000/year, remote or hybrid, in the Vigo area** (Spain/EU primary; US startups secondary). The app is the intermediate step toward a better job than the current one.
+A personal, **autonomous** job-search assistant for a software developer (Python/Go/Rust) whose **final goal** is a software-developer job paying **at or above the configured salary floor, remote or hybrid, in the Vigo area** (Spain/EU primary; US startups secondary). The app is the intermediate step toward a better job than the current one.
 
 The app **runs on its own with minimal input**: leave it working in the morning; by night it has discovered real companies and job offers, structured them with AI, scored them against your profile, and **proposed email drafts**. You review at night, discard what you don't like, put **your own touch** on drafts (AI text is never sent as-is), and explicitly approve and send.
 
@@ -26,7 +26,7 @@ The **model endpoint is the central brain**: a locally deployed **strata** serve
 ## Goals
 
 - Continuous, unattended morning-to-night runs: discover → extract → score → propose drafts, **no mocks**.
-- **Final-goal-driven scoring:** ≥ €45k, remote/hybrid Vigo, software-dev (Python/Go/Rust), evaluated against your profile/CV.
+- **Final-goal-driven scoring:** at or above the configured salary floor, remote/hybrid Vigo, software-dev (Python/Go/Rust), evaluated against your profile/CV.
 - **Discover real companies and decision-makers** (Spain/EU + US startups) beyond what portals/LinkedIn list.
 - **Human-in-the-loop:** review, discard, personalize drafts, explicitly approve and send. Never automatic sending.
 - **Full outreach tracking:** contact dates, replies/outcomes, spam and duplicate avoidance.
@@ -56,13 +56,13 @@ The **model endpoint is the central brain**: a locally deployed **strata** serve
 
 ## Final goal, developer profile, and discretion
 
-**Final goal:** software-developer job, **≥ €45,000/year, remote or hybrid, Vigo area**; Python/Go/Rust focus. Your CV is the final truth for fit. The app optimizes discovery, scoring, and outreach toward this.
+**Final goal:** software-developer job, **at or above the configured salary floor, remote or hybrid, Vigo area**; Python/Go/Rust focus. Your CV is the final truth for fit. The app optimizes discovery, scoring, and outreach toward this.
 
 **Developer profile — `developer_profile.yaml`** (the AI's knowledge of who you are; proposed minimal set, you extend):
 - **Identity:** name, headline, location, languages.
 - **Background:** summary bio, years of experience, education, completed projects, employment history.
 - **Skills:** languages, technologies (Python/Go/Rust, etc.), frameworks, tools.
-- **Preferences:** target role, salary expectation (≥ €45k), work mode (remote/hybrid), target locations (Vigo), sectors.
+- **Preferences:** target role, salary expectation (the configured floor), work mode (remote/hybrid), target locations (Vigo), sectors.
 - **Discretion:** employed status (employed / not), **current employer + exclusion list** (employer and its providers/affiliates) — never targeted by outreach.
 - **Links:** GitHub, portfolio, LinkedIn URL (reference only, not scraped).
 
@@ -151,7 +151,7 @@ Layers (Rust crate modules / Go `internal/` packages):
 | 3 | Offer extraction from unstructured web/post/blog | Rust brain | AI |
 | 4 | Company extraction/structuring (what they do, tech, people/CEOs) | Rust brain | AI |
 | 5 | Company discovery beyond portals/LinkedIn (Spain/EU + US startups) | Rust brain + Go fetch | AI + deterministic |
-| 6 | Offer evaluation / scoring / ranking vs profile (€45k+, Vigo, Python/Go/Rust) | Rust brain | AI (+ deterministic pre-filter) |
+| 6 | Offer evaluation / scoring / ranking vs profile (at/above the salary floor, Vigo, Python/Go/Rust) | Rust brain | AI (+ deterministic pre-filter) |
 | 7 | Offer-level + list-level dedup | Rust engine | deterministic |
 | 8 | Language detection + language-matched drafting (ES/EN) | Rust brain | AI |
 | 9 | Action proposals (gated by allowlist) | Rust brain | AI, gated |
@@ -179,7 +179,7 @@ draft → edit → decline → approve → send. **Unified drafts** (company + o
 
 ## Config & prompts
 
-- **`config.yaml`** (single, sectioned): `model` (endpoint, model, sampling, per-task overrides), `prompts` (task → file), `portals` (account refs, rate limits, toggles), `smtp` (ref), `storage` (sqlite path), `filters` (allowed_areas, policies, discard), `targets` (salary ≥ €45k, locations Vigo, work mode, role focus), `discretion` (exclusion-list source), `rust_engine` (address), `profile` (path to `developer_profile.yaml`).
+- **`config.yaml`** (single, sectioned): `model` (endpoint, model, sampling, per-task overrides), `prompts` (task → file), `portals` (account refs, rate limits, toggles), `smtp` (ref), `storage` (sqlite path), `filters` (allowed_areas, policies, discard), `targets` (salary at/above the configured floor, locations Vigo, work mode, role focus), `discretion` (exclusion-list source), `rust_engine` (address), `profile` (path to `developer_profile.yaml`).
 - **`developer_profile.yaml`:** profile + CV file refs + discretion (employed status, employer/exclusions) + targets.
 - **`engine/prompts/*.yaml`:** one file per task; no hardcoded params.
 - The `settings/` layer loads the relevant section per binary.

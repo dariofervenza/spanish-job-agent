@@ -5,7 +5,7 @@ use base_engine::api::normalization::NormalizationServiceImpl;
 use base_engine::application::dispatcher::Dispatcher;
 use base_engine::application::normalization::NormalizationUseCase;
 use base_engine::di::{build, serve};
-use base_engine::domain::ports::JobStorePort;
+use base_engine::domain::ports::AbstractJobStore;
 use base_engine::grpc::normalization_service_client::NormalizationServiceClient;
 use base_engine::grpc::NormalizeJobsRequest;
 use base_engine::infrastructure::grpc_server::start;
@@ -73,10 +73,13 @@ fn temp_config(listen: &str) -> std::path::PathBuf {
 
 // Starts a di-wired server on an ephemeral port and returns the store handle
 // (cloned before `serve` consumes the engine) plus a connected client.
-async fn started() -> (Arc<dyn JobStorePort>, NormalizationServiceClient<Channel>) {
+async fn started() -> (
+    Arc<dyn AbstractJobStore>,
+    NormalizationServiceClient<Channel>,
+) {
     let settings = load_settings(&temp_config("127.0.0.1:0")).unwrap();
     let engine = build();
-    let store: Arc<dyn JobStorePort> = Arc::clone(&engine.job_store);
+    let store: Arc<dyn AbstractJobStore> = Arc::clone(&engine.job_store);
     let (addr, _handle) = serve(engine, &settings).await.unwrap();
     let client = NormalizationServiceClient::connect(format!("http://{addr}"))
         .await

@@ -2,7 +2,7 @@
 use base_engine::application::dispatcher::Dispatcher;
 use base_engine::application::normalization::NormalizationUseCase;
 use base_engine::domain::error::DomainError;
-use base_engine::domain::ports::JobStorePort;
+use base_engine::domain::ports::AbstractJobStore;
 use base_engine::dto::{Ack, Command, Event, NormalizeJobsCommand, Query};
 use base_engine::infrastructure::in_memory_job_store::InMemoryJobStore;
 use base_engine::infrastructure::json_job_parser::JsonJobParser;

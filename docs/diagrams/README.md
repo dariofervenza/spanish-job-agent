@@ -4,7 +4,7 @@ Rendered from the 24 landed specs + blueprint (`docs/superpowers/specs/2026-12-2
 
 ## What the app is
 
-A personal, **autonomous job-search assistant** for a software developer (Python/Go/Rust) whose final goal is a software-developer job **≥ €45k/year, remote or hybrid, Vigo area** (Spain/EU primary; US startups secondary). It **runs on its own with minimal input**: left working in the morning, by night it has discovered real companies and job offers, structured them with AI, scored them against your profile/CV, and **proposed** email drafts. You review at night, discard what you don't like, put **your own touch** on drafts (AI text is never sent as-is), and explicitly approve and send. **Discretion is a hard requirement:** it never emails your current employer or its providers/affiliates, and it keeps the search private.
+A personal, **autonomous job-search assistant** for a software developer (Python/Go/Rust) whose final goal is a software-developer job **at or above the configured salary floor, remote or hybrid, Vigo area** (Spain/EU primary; US startups secondary). It **runs on its own with minimal input**: left working in the morning, by night it has discovered real companies and job offers, structured them with AI, scored them against your profile/CV, and **proposed** email drafts. You review at night, discard what you don't like, put **your own touch** on drafts (AI text is never sent as-is), and explicitly approve and send. **Discretion is a hard requirement:** it never emails your current employer or its providers/affiliates, and it keeps the search private.
 
 ## What it includes
 

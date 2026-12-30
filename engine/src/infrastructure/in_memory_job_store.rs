@@ -1,9 +1,9 @@
-//! Transient in-memory store adapter for the domain [`JobStorePort`] port.
+//! Transient in-memory store adapter for the domain [`AbstractJobStore`] port.
 
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use crate::domain::job::Job;
-use crate::domain::ports::JobStorePort;
+use crate::domain::ports::AbstractJobStore;
 
 /// An in-memory collection of normalized jobs.
 ///
@@ -37,7 +37,7 @@ impl InMemoryJobStore {
     }
 }
 
-impl JobStorePort for InMemoryJobStore {
+impl AbstractJobStore for InMemoryJobStore {
     fn insert(&self, job: Job) {
         self.lock().push(job);
     }
@@ -58,7 +58,7 @@ impl JobStorePort for InMemoryJobStore {
 #[cfg(test)]
 mod tests {
     use crate::domain::job::Job;
-    use crate::domain::ports::JobStorePort;
+    use crate::domain::ports::AbstractJobStore;
     use crate::infrastructure::in_memory_job_store::InMemoryJobStore;
 
     fn job(company: &str) -> Job {
