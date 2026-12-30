@@ -44,7 +44,7 @@ fn base_with_smtp(secret: &str) -> String {
     format!(
         "model:\n  default_model: qwen4\n  api_key: \"{secret}\"\nprompts:\n{prompts}\
          storage:\n  path: data.db\nsmtp:\n  enabled: false\n  username: \"{secret}\"\n\
-         filters:\n  allowed_areas: []\n  location_policy:\n    remote: allow_anywhere\n    hybrid: allowed_area_only\n    on_site: allowed_area_only\n"
+         filters:\n  allowed_areas: []\n  location_policy:\n    remote: anywhere\n    hybrid: only_area\n    on_site: only_area\n"
     )
 }
 

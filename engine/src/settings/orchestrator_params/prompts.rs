@@ -2,6 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::domain::task_type::TaskType;
 use crate::settings::orchestrator_params::strict::strict_string;
 
 /// The `prompts` section (Rust-owned): one entry per canonical task, each a
@@ -30,6 +31,26 @@ pub struct PromptsSection {
     pub detect_language: PromptEntry,
     /// The `identify_contacts` prompt file entry.
     pub identify_contacts: PromptEntry,
+}
+
+impl PromptsSection {
+    /// The entry for `task` (the loader's + the validator's lookup seam;
+    /// the fixed-key struct guarantees every canonical task has one).
+    #[must_use]
+    pub fn get(&self, task: TaskType) -> Option<&PromptEntry> {
+        match task {
+            TaskType::ExtractOffer => Some(&self.extract_offer),
+            TaskType::ExtractCompany => Some(&self.extract_company),
+            TaskType::EvaluateOffer => Some(&self.evaluate_offer),
+            TaskType::ScoreOffer => Some(&self.score_offer),
+            TaskType::ResearchCompany => Some(&self.research_company),
+            TaskType::DraftEmail => Some(&self.draft_email),
+            TaskType::Classify => Some(&self.classify),
+            TaskType::ProposeActions => Some(&self.propose_actions),
+            TaskType::DetectLanguage => Some(&self.detect_language),
+            TaskType::IdentifyContacts => Some(&self.identify_contacts),
+        }
+    }
 }
 
 /// One `prompts.<task>` entry: the path to the task's prompt YAML, relative

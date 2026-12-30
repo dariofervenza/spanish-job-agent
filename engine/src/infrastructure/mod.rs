@@ -4,3 +4,4 @@
 pub mod grpc_server;
 pub mod in_memory_job_store;
 pub mod json_job_parser;
+pub mod prompt_loader;

@@ -11,8 +11,7 @@ use base_engine::grpc::NormalizeJobsRequest;
 use base_engine::infrastructure::grpc_server::start;
 use base_engine::infrastructure::in_memory_job_store::InMemoryJobStore;
 use base_engine::infrastructure::json_job_parser::JsonJobParser;
-use base_engine::settings::config::load_settings;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use base_engine::settings::config::{EngineSettings, LogLevel};
 use std::sync::Arc;
 use tonic::transport::Channel;
 use tonic::Code;
@@ -57,27 +56,18 @@ async fn round_trips_one_job() {
 
 // --- di-wired contract tests (acceptance criteria 2 and 3) ---
 
-static COUNTER: AtomicUsize = AtomicUsize::new(0);
-
-fn temp_config(listen: &str) -> std::path::PathBuf {
-    let dir = std::env::temp_dir().join(format!(
-        "engine_grpc_{}_{}",
-        std::process::id(),
-        COUNTER.fetch_add(1, Ordering::SeqCst)
-    ));
-    std::fs::create_dir_all(&dir).unwrap();
-    let path = dir.join("config.yaml");
-    std::fs::write(&path, format!("rust_engine:\n  listen: \"{listen}\"\n")).unwrap();
-    path
-}
-
 // Starts a di-wired server on an ephemeral port and returns the store handle
-// (cloned before `serve` consumes the engine) plus a connected client.
+// (cloned before `serve` consumes the engine) plus a connected client. The
+// settings are built directly: the strict schema rejects port 0 in a config
+// file (spec §rust_engine, 1-65535), and this test needs an ephemeral bind.
 async fn started() -> (
     Arc<dyn AbstractJobStore>,
     NormalizationServiceClient<Channel>,
 ) {
-    let settings = load_settings(&temp_config("127.0.0.1:0")).unwrap();
+    let settings = EngineSettings {
+        listen: "127.0.0.1:0".to_string(),
+        log_level: LogLevel::Info,
+    };
     let engine = build();
     let store: Arc<dyn AbstractJobStore> = Arc::clone(&engine.job_store);
     let (addr, _handle) = serve(engine, &settings).await.unwrap();

@@ -50,6 +50,20 @@ fn unknown_nested_key_is_rejected_naming_the_field_path() {
 }
 
 #[test]
+fn unknown_key_inside_a_task_override_is_rejected() {
+    // Strictness the shared-struct refactor must preserve: an unknown key
+    // WITHIN a model.tasks.<task> override is rejected naming the key —
+    // TaskOverride's deny_unknown_fields (or the flattened sampling type's)
+    // must still catch it.
+    let body = full_valid_config().replace(
+        "model:\n  default_model: qwen4",
+        "model:\n  default_model: qwen4\n  tasks:\n    draft_email:\n      bogus_param: 1",
+    );
+    let err = load_config(&temp_config(&body)).unwrap_err();
+    assert!(err.to_string().contains("bogus_param"));
+}
+
+#[test]
 fn task_type_registry_has_exactly_ten_canonical_tasks() {
     // The registry is the contract #5's prompts validation and #8's resolver rely on.
     let ids = [
@@ -101,9 +115,9 @@ storage:
 filters:
   allowed_areas: ["Vigo", "Pontevedra"]
   location_policy:
-    remote: "allow_anywhere"
-    hybrid: "allowed_area_only"
-    on_site: "allowed_area_only"
+    remote: "anywhere"
+    hybrid: "only_area"
+    on_site: "only_area"
 "#
     .trim()
     .to_string()
@@ -119,7 +133,7 @@ fn valid_config_loads_and_materializes_defaults() {
     assert!(config.model.tasks.get(TaskType::DraftEmail).is_none());
     assert_eq!(config.rust_engine.listen, "0.0.0.0:50051");
     assert_eq!(config.rust_engine.address, "http://127.0.0.1:50051");
-    assert_eq!(config.filters.draft_score_bar, 70.0);
+    assert_eq!(config.filters.draft_score_bar, 7.0);
     assert_eq!(config.filters.job_types, Vec::<String>::new());
     assert_eq!(config.filters.discard.salary, Vec::<String>::new());
     assert!(!config.portals.infojobs.enabled);
@@ -168,7 +182,7 @@ fn missing_filters_required_fields_fail_naming_the_field_paths() {
     assert!(err.to_string().contains("filters.allowed_areas"));
 
     let no_policy = full_valid_config().replace(
-        "  location_policy:\n    remote: \"allow_anywhere\"\n    hybrid: \"allowed_area_only\"\n    on_site: \"allowed_area_only\"",
+        "  location_policy:\n    remote: \"anywhere\"\n    hybrid: \"only_area\"\n    on_site: \"only_area\"",
         "",
     );
     let err = load_config(&temp_config(&no_policy)).unwrap_err();
@@ -213,8 +227,7 @@ fn unknown_discard_category_is_rejected() {
 #[test]
 fn out_of_range_and_bad_enum_fail() {
     // location_policy enum
-    let bad_enum =
-        full_valid_config().replace("remote: \"allow_anywhere\"", "remote: \"somewhere\"");
+    let bad_enum = full_valid_config().replace("remote: \"anywhere\"", "remote: \"somewhere\"");
     assert!(load_config(&temp_config(&bad_enum)).is_err());
     // min_spacing > max_spacing
     let bad_spacing = full_valid_config()
@@ -385,6 +398,26 @@ fn reasoning_effort_is_validated_against_the_models_vocabulary() {
 }
 
 #[test]
+fn empty_prompt_file_path_is_rejected() {
+    // Task 5's remainder: every prompts entry's `file` must be non-empty
+    // (the fixed-key struct enforces presence; this pins the value rule).
+    let body = full_valid_config().replace(
+        "  draft_email:      { file: \"engine/prompts/draft_email.yaml\" }",
+        "  draft_email:      { file: \"\" }",
+    );
+    let err = load_config(&temp_config(&body)).unwrap_err();
+    assert!(err.to_string().contains("prompts.draft_email.file"));
+
+    // Whitespace-only is empty after trimming (consistent with the filters lists).
+    let blank = full_valid_config().replace(
+        "  classify:         { file: \"engine/prompts/classify.yaml\" }",
+        "  classify:         { file: \"   \" }",
+    );
+    let err = load_config(&temp_config(&blank)).unwrap_err();
+    assert!(err.to_string().contains("prompts.classify.file"));
+}
+
+#[test]
 fn remaining_required_and_bounds_cases() {
     // A config without a `prompts` mapping fails naming it (acceptance 2's
     // "a missing prompts mapping").
@@ -400,7 +433,7 @@ fn remaining_required_and_bounds_cases() {
     let err = load_config(&temp_config(&bad_endpoint)).unwrap_err();
     assert!(err.to_string().contains("model.endpoint"));
 
-    // filters.draft_score_bar is 0–100.
+    // filters.draft_score_bar is 0–10 (owner scale = the offer-score scale).
     let bad_bar = full_valid_config().replace(
         "filters:\n  allowed_areas:",
         "filters:\n  draft_score_bar: 150\n  allowed_areas:",
@@ -473,11 +506,11 @@ rust_engine:
 filters:
   allowed_areas: ["Vigo", "Pontevedra"]
   location_policy:
-    remote: "allow_anywhere"
-    hybrid: "allowed_area_only"
-    on_site: "allowed_area_only"
+    remote: "anywhere"
+    hybrid: "only_area"
+    on_site: "only_area"
   job_types: ["backend"]
-  draft_score_bar: 70
+  draft_score_bar: 7
   discard:
     salary: []
     location: []
@@ -529,7 +562,7 @@ fn spec_full_example_parses() {
     assert_eq!(config.storage.path.as_deref(), Some("data/job-agent.db"));
     assert_eq!(config.rust_engine.listen, "0.0.0.0:50051");
     assert_eq!(config.filters.job_types, vec!["backend".to_string()]);
-    assert_eq!(config.filters.draft_score_bar, 70.0);
+    assert_eq!(config.filters.draft_score_bar, 7.0);
     assert_eq!(config.daemon.cycle_interval_seconds, 1800);
     assert_eq!(config.daemon.proposal_confidence_floor, 0.6);
     assert_eq!(config.profile.path, "developer_profile.yaml");

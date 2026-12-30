@@ -2,6 +2,23 @@
 
 use crate::domain::error::DomainError;
 use crate::domain::job::{Job, RawJob};
+use crate::domain::prompt::{PromptContent, PromptError};
+use crate::domain::task_type::TaskType;
+
+/// The prompt source: supplies a task's prompt content. The infrastructure
+/// loader reads the mapped `engine/prompts/<task>.yaml`; a later feature may
+/// serve prompts from elsewhere behind the same port. The domain consumes it
+/// through this trait (dependency inversion).
+pub trait AbstractPromptSource: Send + Sync {
+    /// Loads + structurally validates the prompt content for `task`.
+    ///
+    /// # Errors
+    ///
+    /// A [`PromptError`] naming the task + the rule: missing file, malformed
+    /// YAML, `task` mismatch, empty `system`/`user`, or a `{{name}}`
+    /// placeholder absent from `variables`.
+    fn load(&self, task: TaskType) -> Result<PromptContent, PromptError>;
+}
 
 /// Parses a raw job JSON payload into domain [`RawJob`] values.
 pub trait AbstractRawJobParser: Send + Sync {

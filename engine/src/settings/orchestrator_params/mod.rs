@@ -60,8 +60,8 @@ use crate::settings::orchestrator_params::rust_engine::RustEngineSection;
 use crate::settings::orchestrator_params::smtp::SmtpSection;
 use crate::settings::orchestrator_params::storage::StorageSection;
 use crate::settings::validation::{
-    invalid, is_http_url, validate_daemon, validate_listen, validate_portal, validate_smtp,
-    validate_task_override,
+    invalid, is_http_url, validate_daemon, validate_listen, validate_portal, validate_prompts,
+    validate_smtp, validate_task_override,
 };
 
 /// The whole validated `config.yaml`: nine schema sections plus `logging`
@@ -115,7 +115,9 @@ impl Config {
     /// [`SettingsError::Invalid`] with a sanitized message naming the field
     /// path and the rule violated — never a secret value.
     pub(crate) fn parse(body: &str) -> Result<Self, SettingsError> {
-        let config = Self::parse_yaml(body)?;
+        let config = Self::parse_yaml(body).map_err(|error| SettingsError::Invalid {
+            message: error.to_string(),
+        })?;
         config.validate()?;
         Ok(config)
     }
@@ -165,6 +167,9 @@ impl Config {
                 validate_task_override(task, task_override, self.model.default_model.as_deref())?;
             }
         }
+        // prompts.<task>.file: a non-empty path (spec §prompts; presence and
+        // unknown-key rejection are structural — the fixed-key section).
+        validate_prompts(&self.prompts)?;
         // portals: rate-limit bounds + enabled gating (spec §portals).
         for (name, portal) in [
             ("infojobs", &self.portals.infojobs),
@@ -177,16 +182,17 @@ impl Config {
         // smtp: port range + enabled gating (spec §smtp).
         validate_smtp(&self.smtp)?;
         // rust_engine: listen host:port (1–65535) + address URL (spec §rust_engine).
-        validate_listen(&self.rust_engine.listen, false)?;
+        validate_listen(&self.rust_engine.listen)?;
         if !is_http_url(&self.rust_engine.address) {
             return Err(invalid(
                 "rust_engine.address must be a valid http:// or https:// URL",
             ));
         }
-        // filters.draft_score_bar: 0–100 (spec §filters).
-        if !(0.0..=100.0).contains(&self.filters.draft_score_bar) {
+        // filters.draft_score_bar: 0–10 (owner scale = the offer-score
+        // scale; the spec §filters said 0–100 — superseded).
+        if !(0.0..=10.0).contains(&self.filters.draft_score_bar) {
             return Err(invalid(&format!(
-                "filters.draft_score_bar is out of range: {} (expected 0 to 100)",
+                "filters.draft_score_bar is out of range: {} (expected 0 to 10)",
                 self.filters.draft_score_bar
             )));
         }

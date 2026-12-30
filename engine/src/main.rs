@@ -2,10 +2,10 @@
 //! health/debug mode. Feature 1's file-argument normalization mode is retired
 //! — the server is the only production interface.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use base_engine::di;
-use base_engine::settings::config::{load_settings, LogLevel};
+use base_engine::settings::config::{load_config, EngineSettings, LogLevel};
 
 const USAGE: &str = "usage: base-engine [--health] [--config PATH]";
 
@@ -23,7 +23,20 @@ async fn run() -> Result<(), String> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let (config_path, health) = parse_args(&args)?;
 
-    let settings = load_settings(&config_path).map_err(|error| error.to_string())?;
+    // The strict whole-file schema (feature #3): a malformed or invalid file
+    // fails startup identically for both binaries; the engine materializes
+    // only its owned runtime keys.
+    let config = load_config(&config_path).map_err(|error| error.to_string())?;
+    let settings = EngineSettings::from_config(&config);
+
+    // Fail-fast (spec #3 req 6): every mapped prompt file is validated at
+    // startup — in health mode too, so health never passes a config the
+    // server would reject. The store has no consumer yet (the model client
+    // and the capabilities land in later features); future code loads it
+    // through di.
+    let config_dir = config_path.parent().unwrap_or(Path::new(""));
+    di::load_prompt_store(&config, config_dir).map_err(|error| error.to_string())?;
+
     if health {
         // The health result is the CLI contract (stdout "ok"), not a log.
         println!("ok");

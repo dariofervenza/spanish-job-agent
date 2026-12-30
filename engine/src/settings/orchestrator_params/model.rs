@@ -1,10 +1,11 @@
 //! The `model` section (Rust-owned): endpoint, credentials reference, the
-//! default model id, per-task overrides, and the reasoning-effort
-//! vocabularies of the models the endpoint serves.
+//! default model id, and per-task overrides. The reasoning-effort vocabularies
+//! live in the domain (`crate::domain::reasoning`); the sampling/reasoning
+//! value objects live in `crate::domain::inference`.
 
 use serde::{Deserialize, Serialize};
-use strum::VariantNames;
 
+use crate::domain::inference::{ModelSettings, ReasoningSetting, SamplingParams};
 use crate::domain::task_type::TaskType;
 use crate::settings::orchestrator_params::strict::{strict_string, strict_string_opt};
 use crate::settings::secret::SecretRef;
@@ -98,10 +99,17 @@ impl ModelTasks {
     }
 }
 
+// `TaskOverride` carries the six sampling params INLINE (flat under the task
+// in the YAML, with `deny_unknown_fields`): serde's `deny_unknown_fields` is
+// inert under `#[serde(flatten)]`, so the resolved-request VO
+// (`crate::domain::inference::SamplingParams`) can't be flattened in — the
+// flat YAML + strict unknown-key rejection require real inline fields. The
+// config→domain mapping is `TaskOverride::to_model_settings`.
+
 /// One `model.tasks.<task>` override: an optional model-id override, the
-/// sampling params (each optional — unset params are simply not sent), and
-/// the optional reasoning setting. `model.tasks` beats the prompt-file
-/// bundle; the prompt-file bundle beats `model.default_model`.
+/// sampling params (the same six, inline), and the optional reasoning
+/// setting. `model.tasks` beats the prompt-file bundle; the prompt-file
+/// bundle beats `model.default_model`.
 #[derive(Debug, Default, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct TaskOverride {
@@ -131,101 +139,62 @@ pub struct TaskOverride {
     pub reasoning: Option<ReasoningSetting>,
 }
 
-/// The `reasoning: { effort: ... }` override object.
-#[derive(Debug, Deserialize, Serialize)]
-#[serde(deny_unknown_fields)]
-pub struct ReasoningSetting {
-    /// The effort's wire spelling as written in the config; validated at
-    /// load against the effective model's vocabulary (the concrete level
-    /// type belongs to the model client, a later feature).
-    #[serde(deserialize_with = "strict_string")]
-    pub effort: String,
-}
-
-/// A model family's reasoning-effort vocabulary: the levels the deployed
-/// API serves for the model and their wire spellings. The set and the
-/// spellings are model-dependent — `qwen4`'s top level is `xhigh`,
-/// `mistral5`'s is `max`, and `iq2_xs` serves a `medium` the others lack
-/// — so each model the endpoint serves has its own concrete vocabulary
-/// implementing this trait. Config validation checks `reasoning.effort`
-/// against the effective model's vocabulary and fails on anything the
-/// model does not serve (builder decision 6: never silently drop); the
-/// model client (a later feature) sends a level's wire value.
-pub trait ReasoningEffort {
-    /// The wire values the model serves.
-    fn wire_values() -> &'static [&'static str];
-}
-
-/// Reasoning levels for strata's `qwen4` (the blueprint's model): `low`,
-/// `high`, `xhigh` — this model serves no `medium`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, VariantNames)]
-#[strum(serialize_all = "lowercase")]
-pub enum Qwen4ReasoningEffort {
-    /// Low effort.
-    Low,
-    /// High effort.
-    High,
-    /// Maximum effort — `qwen4`'s wire spelling is `xhigh`.
-    XHigh,
-}
-
-impl ReasoningEffort for Qwen4ReasoningEffort {
-    fn wire_values() -> &'static [&'static str] {
-        Self::VARIANTS
+impl TaskOverride {
+    /// Maps this config-side override into the domain [`ModelSettings`] the
+    /// resolver consumes: the flat sampling fields become the nested VO, and
+    /// the model id + reasoning carry over.
+    #[must_use]
+    pub fn to_model_settings(&self) -> ModelSettings {
+        ModelSettings {
+            model: self.model.clone(),
+            sampling: SamplingParams {
+                temperature: self.temperature,
+                top_p: self.top_p,
+                top_k: self.top_k,
+                min_p: self.min_p,
+                presence_penalty: self.presence_penalty,
+                repetition_penalty: self.repetition_penalty,
+            },
+            reasoning: self.reasoning.clone(),
+        }
     }
 }
 
-/// Reasoning levels for strata's `mistral5`: `low`, `high`, `max` — its
-/// top level is spelled `max`, and it serves no `medium`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, VariantNames)]
-#[strum(serialize_all = "lowercase")]
-pub enum Mistral5ReasoningEffort {
-    /// Low effort.
-    Low,
-    /// High effort.
-    High,
-    /// Maximum effort — `mistral5`'s wire spelling is `max`.
-    Max,
-}
-
-impl ReasoningEffort for Mistral5ReasoningEffort {
-    fn wire_values() -> &'static [&'static str] {
-        Self::VARIANTS
+// `ReasoningSetting` is a DOMAIN type (`crate::domain::inference`) — domain
+// forbids serde (the architecture purity scan), so settings supplies its
+// serialization HERE, replicating the wire shape (`{ effort: <strict string> }`,
+// unknown keys rejected). The `LocationPolicyValue` pattern: settings depends
+// on the domain type and gives it serde, without serde in domain.
+impl<'de> Deserialize<'de> for ReasoningSetting {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        #[derive(Deserialize)]
+        #[serde(deny_unknown_fields)]
+        struct Wire {
+            #[serde(deserialize_with = "strict_string")]
+            effort: String,
+        }
+        Wire::deserialize(deserializer).map(|wire| ReasoningSetting {
+            effort: wire.effort,
+        })
     }
 }
 
-/// Reasoning levels for strata's `iq2_xs` (the deployment's `qwen` model):
-/// `low`, `medium`, `high`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, VariantNames)]
-#[strum(serialize_all = "lowercase")]
-pub enum QwenReasoningEffort {
-    /// Low effort.
-    Low,
-    /// Medium effort.
-    Medium,
-    /// High effort.
-    High,
-}
-
-impl ReasoningEffort for QwenReasoningEffort {
-    fn wire_values() -> &'static [&'static str] {
-        Self::VARIANTS
-    }
-}
-
-/// The reasoning-effort wire values for a model id the strata endpoint
-/// serves (the model ids in the deployment's model list), or `None` when
-/// the engine does not know the model — reasoning on an unknown model then
-/// fails validation (fail-closed) rather than passing an unvalidated value
-/// to the API. Model ids are data (config); this registry is the code-side
-/// knowledge of which model serves which levels — extending it for a new
-/// model is one enum + one arm.
-pub(crate) fn reasoning_effort_wire_values(model_id: &str) -> Option<&'static [&'static str]> {
-    match model_id {
-        "qwen4" => Some(Qwen4ReasoningEffort::wire_values()),
-        "mistral5" => Some(Mistral5ReasoningEffort::wire_values()),
-        "iq2_xs" => Some(QwenReasoningEffort::wire_values()),
-        _ => None,
+impl Serialize for ReasoningSetting {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        #[derive(Serialize)]
+        struct Wire<'a> {
+            effort: &'a str,
+        }
+        Wire {
+            effort: &self.effort,
+        }
+        .serialize(serializer)
     }
 }
 

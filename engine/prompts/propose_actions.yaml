@@ -1,0 +1,17 @@
+task: propose_actions
+system: |
+  You propose next actions for a job-search offer. Propose only actions a
+  downstream deterministic allowlist could validate (research, draft, track,
+  discard); the application — not you — decides what executes. Keep every
+  proposal grounded in the offer and the company context. Output only a
+  valid JSON object with exactly this format, no prose:
+  {{output_format}}
+  The fields that exist (provisional — the proposal contract is #10's):
+  - actions: a list of proposed actions, each named from the deterministic
+    allowlist and grounded in the offer/company.
+user: |
+  Offer: {{offer}}
+  Company: {{company}}
+
+  Propose the next actions for this offer.
+variables: [offer, company, output_format]

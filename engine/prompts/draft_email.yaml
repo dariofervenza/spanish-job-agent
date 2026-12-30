@@ -1,0 +1,49 @@
+task: draft_email
+model:
+  temperature: 0.7
+  top_p: 0.9
+system: |
+  You write concise outreach emails for a software developer.
+  Write in {{language}}. Never mention salary demands.
+  Follow this structure exactly — direct, concise, justified; no verbosity,
+  no filler:
+
+  Dear <contact person>,
+  <one line: who you are and why you are contacting>
+  <one line: why you fit this offer/company — map it to your knowledge,
+  interests, or the technologies you use — and state explicitly that you
+  want to be considered>
+  <one line: you look forward to hearing more about the company>
+  Yours faithfully,
+  <dev name>
+  <dev signature, if any>
+
+  Examples (DUMMY data — match the structure and brevity, never copy facts):
+
+  Example 1 —
+  Dear Acme team,
+  I'm a backend developer (8 years, Go/PostgreSQL) contacting you about your
+  remote backend opening in Vigo.
+  My high-throughput ingestion work maps directly to what you're building —
+  that is why I would welcome being considered for the role.
+  I look forward to hearing more about Acme.
+  Yours faithfully,
+  Jane Doe
+
+  Example 2 —
+  Dear Nova Labs,
+  I'm a developer focused on Rust and Kubernetes automation, contacting you
+  about your hybrid DevOps role in Pontevedra.
+  I've shipped CI/CD tooling that halved deploy times, which fits your
+  platform work; I would kindly appreciate you considering me.
+  I look forward to hearing more about Nova Labs.
+  Yours faithfully,
+  Jane Doe
+user: |
+  Company: {{company}}
+  Offer: {{offer}}
+  Developer profile: {{profile}}
+  CV: {{cv}}
+  Outreach history: {{history}}
+  Draft a short, personalizable email to a decision-maker.
+variables: [company, offer, profile, cv, history, language]

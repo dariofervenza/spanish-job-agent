@@ -1,28 +1,58 @@
-# Engine configuration (the `rust_engine` section is required by feature #1;
-# `model` and `prompts` sections land with features #5/#3 and are ignored
-# until then). No secrets here — later features resolve `env:` refs at
-# point-of-use per the blueprint.
+# Engine configuration — the full strict schema (feature #3). Both binaries
+# validate this WHOLE file; the engine binary materializes only its owned
+# runtime keys (rust_engine.listen + the shared logging.level). No secrets
+# here — `env:` refs resolve at point-of-use by the owning adapter (the
+# blueprint). Optional sections (portals/smtp/daemon) are omitted: their
+# defaults materialize (Go tunes them when #2/#6 land).
+
+model:
+  endpoint: "http://127.0.0.1:8080/v1" # strata (OpenAI-compatible)
+  api_key: ""                          # "" = unset (loopback, no auth); or "env:STRATA_KEY"
+  default_model: "qwen4"               # required — the id strata serves (spec #3 OQ-1)
+
+prompts:
+  # Required: every canonical task mapped. Relative paths resolve against
+  # this config file's directory (engine/), per spec #3's path rule.
+  extract_offer:     { file: "prompts/extract_offer.yaml" }
+  extract_company:   { file: "prompts/extract_company.yaml" }
+  evaluate_offer:    { file: "prompts/evaluate_offer.yaml" }
+  score_offer:       { file: "prompts/score_offer.yaml" }
+  research_company:  { file: "prompts/research_company.yaml" }
+  draft_email:       { file: "prompts/draft_email.yaml" }
+  classify:          { file: "prompts/classify.yaml" }
+  propose_actions:   { file: "prompts/propose_actions.yaml" }
+  detect_language:   { file: "prompts/detect_language.yaml" }
+  identify_contacts: { file: "prompts/identify_contacts.yaml" }
+
+storage:
+  path: "data/job-agent.db" # required; Go-owned (#6 pending)
+
+filters:
+  allowed_areas: ["Vigo", "Pontevedra"] # required; Go-owned (filter execution is a later feature)
+  location_policy:
+    remote: "anywhere"
+    hybrid: "only_area"
+    on_site: "only_area"
+
 rust_engine:
   # Rust binds here (Rust-owned key). Go dials `address` below — the two
   # describe the same server from two sides, so keep them in sync (spec #3's
   # key-level split: no key is loaded by both binaries).
   listen: "127.0.0.1:50051"
   # Go dials here (Go-owned key). Local dev = loopback; compose sets
-  # http://rust-engine:50051 (spec #3). Without this key Go falls back to
-  # its compiled default, which would silently drift from `listen`.
+  # http://rust-engine:50051 (spec #3).
   address: "http://127.0.0.1:50051"
 
 # Operational logging (stderr — stdout is reserved for CLI contract output).
 # Read by both binaries from this same file; the CLI's own output
 # (`ok`, `error: …`, `config valid`) is never logged.
 logging:
-  level: "info"  # debug | info | warn | error
+  level: "info" # debug | info | warn | error
 
 # Developer profile (Go-owned key, spec #3/#4). Relative paths resolve against
 # this config file's directory, so ../developer_data/developer_profile.yaml =
 # the repo-root developer_data/ folder (profile + gitignored resume live there).
-# The Rust engine ignores this section (no deny_unknown_fields); #4 owns
-# loading/validation. person-owned: targets/discretion live in the profile,
-# never here.
+# The Rust engine validates this section but does not load it (#4 owns that).
+# Person-owned targets/discretion live in the profile, never here.
 profile:
   path: "../developer_data/developer_profile.yaml"

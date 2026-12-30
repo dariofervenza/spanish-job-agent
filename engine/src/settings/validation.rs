@@ -4,17 +4,38 @@
 //! bounds, and the daemon caps. Every error names the dotted field path and
 //! the rule violated, and never contains a secret value or env-var name.
 
+use strum::VariantArray as _;
+
+use crate::domain::reasoning::reasoning_effort_wire_values;
 use crate::domain::task_type::TaskType;
 use crate::settings::config::SettingsError;
 use crate::settings::orchestrator_params::daemon::DaemonSection;
-use crate::settings::orchestrator_params::model::{reasoning_effort_wire_values, TaskOverride};
+use crate::settings::orchestrator_params::model::TaskOverride;
 use crate::settings::orchestrator_params::portals::{Portal, RateLimit};
+use crate::settings::orchestrator_params::prompts::PromptsSection;
 use crate::settings::orchestrator_params::smtp::SmtpSection;
 use crate::settings::secret::SecretRef;
 pub(crate) fn invalid(message: &str) -> SettingsError {
     SettingsError::Invalid {
         message: message.to_string(),
     }
+}
+
+/// The `prompts` section's value rule (spec §prompts): every entry's `file`
+/// is a non-empty string. Presence + unknown-key rejection are structural
+/// (the fixed-key `PromptsSection`); this pins the value. Empty-after-trim
+/// is rejected, consistent with the filters lists.
+pub(crate) fn validate_prompts(prompts: &PromptsSection) -> Result<(), SettingsError> {
+    for &task in TaskType::VARIANTS {
+        if let Some(entry) = prompts.get(task) {
+            if entry.file.trim().is_empty() {
+                return Err(invalid(&format!(
+                    "prompts.{task}.file must be a non-empty string"
+                )));
+            }
+        }
+    }
+    Ok(())
 }
 
 /// A conservative `http`/`https` URL check: scheme + non-empty rest, no
@@ -28,12 +49,11 @@ pub(crate) fn is_http_url(value: &str) -> bool {
     !rest.is_empty() && !rest.chars().any(char::is_whitespace)
 }
 
-/// `rust_engine.listen`: `host:port` with a non-empty host and a numeric
-/// port. `allow_ephemeral` carries #1 loader's contract — port 0 binds an
-/// ephemeral port (its tests and the engine README depend on it) — while
-/// the strict schema (spec §`rust_engine`) requires 1–65535. The value is
-/// not a secret, so the error may quote it.
-pub(crate) fn validate_listen(listen: &str, allow_ephemeral: bool) -> Result<(), SettingsError> {
+/// `rust_engine.listen`: `host:port` with a non-empty host and a port in
+/// 1–65535 (spec §`rust_engine`). #1's lenient loader — the only caller that
+/// ever allowed ephemeral port 0 — is retired, so the strict schema is the
+/// single contract. The value is not a secret, so the error may quote it.
+pub(crate) fn validate_listen(listen: &str) -> Result<(), SettingsError> {
     let fail = |reason: &str| -> SettingsError {
         invalid(&format!(
             "rust_engine.listen is invalid ({reason}): {listen:?}"
@@ -46,7 +66,7 @@ pub(crate) fn validate_listen(listen: &str, allow_ephemeral: bool) -> Result<(),
         return Err(fail("host is empty"));
     }
     let port: u16 = port.parse().map_err(|_| fail("port is not a number"))?;
-    if port == 0 && !allow_ephemeral {
+    if port == 0 {
         return Err(fail("port must be 1-65535"));
     }
     Ok(())
