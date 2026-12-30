@@ -59,3 +59,34 @@ func (e *CapabilityDeferredError) Error() string {
 type UnexpectedError struct{}
 
 func (e *UnexpectedError) Error() string { return UnexpectedMessage }
+
+// CvFailureClass categorizes a CV extraction failure (spec #4 requires at
+// least not-found, unreadable/corrupt, and extraction-failed). It is a
+// reference-safe label — never file content.
+type CvFailureClass string
+
+const (
+	// CvFailureNotFound is the class for a referenced CV file that does not exist.
+	CvFailureNotFound CvFailureClass = "not_found"
+	// CvFailureUnreadable is the class for a CV file that exists but cannot be
+	// opened/read (or the path is a directory).
+	CvFailureUnreadable CvFailureClass = "unreadable"
+	// CvFailureCorrupt is the class for a CV file that opened but is not a valid
+	// PDF/DOCX container.
+	CvFailureCorrupt CvFailureClass = "corrupt"
+	// CvFailureExtractionFailed is the class for a valid container whose text
+	// extraction failed (or an unsupported extension).
+	CvFailureExtractionFailed CvFailureClass = "extraction_failed"
+)
+
+// CvExtractionError is a typed CV-extraction failure. It carries the failure
+// class + the file PATH (a reference — paths may appear in diagnostics per #6)
+// and no content field, so it provably cannot leak CV text (privacy rule 1).
+type CvExtractionError struct {
+	Class CvFailureClass
+	Path  string
+}
+
+func (e *CvExtractionError) Error() string {
+	return "cv extraction failed (" + string(e.Class) + "): " + e.Path
+}

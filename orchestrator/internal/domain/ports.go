@@ -16,6 +16,27 @@ type AbstractEngine interface {
 	NormalizeJobs(ctx context.Context, rawJobJSONs []string) ([]NormalizedJob, error)
 }
 
+// AbstractCvTextExtractor extracts the plain text of one CV file (PDF or DOCX).
+// The infrastructure adapter owns the deterministic format parsing (#4 — not
+// AI; AI structuring/understanding of the text is #7). Per file it returns the
+// extracted text verbatim or a *CvExtractionError carrying the failure class +
+// path (never content). ctx cancellation propagates through the port into the
+// adapter (#2's port discipline).
+type AbstractCvTextExtractor interface {
+	Extract(ctx context.Context, path string) (string, error)
+}
+
+// AbstractProfileSource loads the person-owned developer profile. The
+// infrastructure adapter owns the file I/O + strict schema validation and
+// returns the typed domain aggregate; di constructs the adapter with the
+// settings-resolved profile path (settings owns profile.path, so the adapter
+// itself imports no settings type). Every failure is a *domain.ValidationError
+// naming the field path + the rule — never a field value. A later feature may
+// serve the profile from elsewhere behind the same port.
+type AbstractProfileSource interface {
+	Load(path string) (*DeveloperProfile, error)
+}
+
 // The declared boundaries below are empty interfaces: the foundation fixes
 // that they exist as domain ports, injectable via di. Their method surfaces
 // are owned by the named specs, not this one.

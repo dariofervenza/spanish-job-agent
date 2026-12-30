@@ -1,0 +1,73 @@
+# developer_profile.yaml — person-owned. Single source of truth for WHO the app
+# searches for and writes to. config.yaml carries NO targets/discretion (spec #3).
+
+identity:                          # optional object
+  name: "Dario"                    # REQUIRED — the only unconditionally required field
+  headline: "Backend Developer — Python/Go/Rust"
+  base_location: "Vigo"
+  links:
+    github: "https://github.com/example"
+    linkedin: "https://linkedin.com/in/example"
+    portfolio: "https://example.dev"
+
+summary: |
+  Short bio / narrative the AI can reuse in context and drafts.
+
+employment_status:
+  currently_employed: true
+  current_employer:                # required (≥1 non-empty) when currently_employed: true
+    name: "Acme SL"                # org name and/or domain(s); matching handles either
+    domains: ["acme.com", "acme.io"]
+
+discretion:
+  excluded_organizations:          # NEVER contact: current employer + providers/affiliates
+    - name: "Acme SL"              # (also enforced implicitly via employment_status)
+      domains: ["acme.com", "acme.io"]
+    - name: "Acme Cloud Services"  # provider/affiliate — declare explicitly
+      domains: ["acmecloud.example"]
+  exclusion_notes: "Never contact the current employer or its providers/affiliates. Keep the search private."
+
+experience:                        # optional list; may be sparse if a CV is provided
+  - title: "Backend Developer"
+    organization: "FormerCo SL"
+    start: "2021-03"               # YYYY | YYYY-MM | YYYY-MM-DD
+    end: "present"                 # date, or "present"/omitted for open-ended
+    achievements: ["Cut build times 60%"]
+    technologies: ["Go", "PostgreSQL"]
+
+projects:
+  - name: "job-agent"
+    description: "Autonomous job-search assistant"
+    technologies: ["Go", "Rust"]
+    link: "https://github.com/example/job-agent"
+
+education:
+  - degree: "BSc Computer Science"
+    institution: "Universidade de Vigo"
+    start: "2014"
+    end: "2018"
+
+skills:                            # string shorthand OR {name, proficiency} object
+  - Python
+  - Go
+  - Rust
+  - name: "SQL"
+    proficiency: "advanced"
+
+spoken_languages: ["Spanish", "English"]   # drives ES/EN drafting; default when omitted
+
+targets:                           # defaults = confirmed product goal when omitted
+  salary_min:
+    amount: 10000
+    currency: EUR
+    period: year
+  locations: ["Vigo", "Pontevedra"]
+  work_modes: ["remote", "hybrid"]
+  role_focus:
+    title: "Software Developer"
+    technologies: ["Python", "Go", "Rust"]
+  geographies: ["Spain", "EU", "US startups"]
+
+cv:                                # optional; PDF/DOCX paths, relative to this file's dir
+  - "cv.pdf"
+  - "cv_en.pdf"
