@@ -1,0 +1,12 @@
+# Engine configuration (the `rust_engine` section is required by feature #1;
+# `model` and `prompts` sections land with features #5/#3 and are ignored
+# until then). No secrets here — later features resolve `env:` refs at
+# point-of-use per the blueprint.
+rust_engine:
+  listen: "127.0.0.1:50051"
+
+# Operational logging (stderr — stdout is reserved for CLI contract output).
+# Read by both binaries from this same file; the CLI's own output
+# (`ok`, `error: …`, `config valid`) is never logged.
+logging:
+  level: "info"  # debug | info | warn | error
