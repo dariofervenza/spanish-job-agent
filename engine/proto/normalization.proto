@@ -1,0 +1,32 @@
+syntax = "proto3";
+
+package engine.v1;
+
+// The Go half of the shared contract (#2 owns it; additive and inert for
+// Rust's prost/tonic codegen). Do not change any message, field, or service
+// without reconciling both sides.
+option go_package = "github.com/dariofervenza/spanish-job-agent/orchestrator/internal/infrastructure/enginev1;enginev1";
+
+// The single source of truth for the Rust<->Go contract. Room is left for
+// the blueprint's remaining engine services to sit beside normalization.
+// ONE list-only RPC (amended 2026-12-30, owner decision): the single case
+// is a one-element batch; the atomicity/order contract is identical for
+// every N.
+service NormalizationService {
+  // N jobs (N >= 0): raw job JSON-string payloads in -> all normalized out.
+  // FAIL-FAST/ATOMIC: one invalid job fails the whole call, no partial
+  // results; results align to input order; empty input -> empty output.
+  rpc NormalizeJobs(NormalizeJobsRequest) returns (NormalizeJobsResponse);
+}
+
+message NormalizeJobsRequest { repeated string raw_job_jsons = 1; }
+message NormalizeJobsResponse { repeated NormalizedJob jobs = 1; }
+
+message NormalizedJob {
+  string company = 1;
+  string position = 2;
+  optional string location = 3;
+  optional string salary = 4;
+  repeated string required_knowledge = 5;
+  repeated string technologies = 6;
+}

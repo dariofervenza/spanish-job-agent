@@ -1,0 +1,35 @@
+version: "2"
+
+run:
+  tests: true
+
+# House policy mirrors scheduler-rs/data_backend: the strict default set plus
+# staticcheck/gocritic/revive/cyclop, tests linted, no silent exclusions.
+#
+# The ONE named exception is generated protobuf code (*_pb.go): its shape and
+# comments come from protoc-gen-go, not from us, so linting it is noise — the
+# same reasoning as scheduler-rs excluding its /gen/ package from the lint run.
+linters:
+  enable:
+    - staticcheck
+    - gocritic
+    - revive
+    - cyclop
+  settings:
+    staticcheck:
+      checks: ["all"]
+    cyclop:
+      max-complexity: 10
+    gocritic:
+      enabled-tags: ["diagnostic", "performance", "style"]
+    revive:
+      rules:
+        - name: package-comments
+        - name: exported
+        - name: unexported-return
+
+issues:
+  exclusions:
+    rules:
+      # Generated protobuf/gRPC code — not hand-written, not ours to lint.
+      - path: _pb\.go$

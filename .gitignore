@@ -32,3 +32,19 @@ go.work.sum
 # Editor/IDE
 # .idea/
 # .vscode/
+
+# Generated protobuf / gRPC code (regenerate from the repo root:
+#   buf generate engine/proto --template engine/proto/buf.gen.yaml
+# see orchestrator/README.md for the required toolchain)
+*.pb.go
+
+# Rust build artifacts. cargo writes to target/ (including the proto code
+# build.rs compiles into $OUT_DIR), so generated Rust code never lands in the
+# source tree and must never be committed.
+target/
+
+# Person-owned resume (the real CV — name, contact, history). NEVER commit.
+# developer_data/developer_profile.yaml references it by path; spec #4 treats
+# the CV as optional enrichment and degrades gracefully when it is absent, so
+# a fresh clone (which will not have this gitignored file) still starts.
+developer_data/resume.docx
