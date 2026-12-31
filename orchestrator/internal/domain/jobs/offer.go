@@ -1,4 +1,4 @@
-package domain
+package jobs
 
 // OfferStatus is an offer's lifecycle state. The value set is pinned by #6's
 // `offers.status` CHECK constraint; the transitions are consumer logic owned

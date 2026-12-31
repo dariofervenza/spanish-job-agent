@@ -1,4 +1,7 @@
-package domain
+// Package profile holds the person-owned DeveloperProfile aggregate and its
+// value types (identity, targets, discretion, CV references). Pure data — the
+// loader owns validation; the exclusion matching lives in the discretion package.
+package profile
 
 // DeveloperProfile is the person-owned source of truth for WHO the app is
 // searching for and writing to: identity, background, skills, targets,

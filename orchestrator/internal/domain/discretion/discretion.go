@@ -1,8 +1,14 @@
-package domain
+// Package discretion holds Policy — the ONE pure, synchronous, no-I/O domain
+// service that decides whether a candidate organization is excluded (never
+// contacted). Consulted, never re-implemented, by every feature that could lead
+// to contacting an organization.
+package discretion
 
 import (
 	"fmt"
 	"strings"
+
+	"github.com/dariofervenza/spanish-job-agent/orchestrator/internal/domain/profile"
 )
 
 // OrganizationRef is a candidate organization (from research/portals) checked
@@ -37,26 +43,26 @@ const (
 	EntryCurrentEmployer = "current_employer"
 )
 
-// DiscretionPolicy is the ONE pure, synchronous, no-I/O domain service that
+// Policy is the ONE pure, synchronous, no-I/O domain service that
 // decides whether a candidate organization is excluded (never contacted). It is
 // built from a VALID profile — the loader's fail-fast guarantees validity, so
 // there is no "empty policy" runtime state — and is consulted, never
 // re-implemented, by every feature that could lead to contacting an
 // organization (#9/#10/#17/#20/#21 and the send gate). Exclusion matching lives
 // ONLY here ("prompts advise, the policy decides").
-type DiscretionPolicy struct {
+type Policy struct {
 	employed bool
-	employer OrgEntry
-	entries  []OrgEntry
+	employer profile.OrgEntry
+	entries  []profile.OrgEntry
 }
 
-// NewDiscretionPolicy snapshots the profile's match data (the discretionary
+// NewPolicy snapshots the profile's match data (the discretionary
 // entries are copied so later profile mutation cannot alter a live policy).
-func NewDiscretionPolicy(p *DeveloperProfile) *DiscretionPolicy {
-	return &DiscretionPolicy{
+func NewPolicy(p *profile.DeveloperProfile) *Policy {
+	return &Policy{
 		employed: p.EmploymentStatus.CurrentlyEmployed,
 		employer: p.EmploymentStatus.CurrentEmployer,
-		entries:  append([]OrgEntry(nil), p.Discretion.ExcludedOrganizations...),
+		entries:  append([]profile.OrgEntry(nil), p.Discretion.ExcludedOrganizations...),
 	}
 }
 
@@ -68,7 +74,7 @@ func NewDiscretionPolicy(p *DeveloperProfile) *DiscretionPolicy {
 // underlying matcher — domain/name — is NOT reported). Empty
 // (post-normalization) entry names/domains are skipped by their rule — never a
 // vacuous match.
-func (p *DiscretionPolicy) Check(org OrganizationRef) ExclusionDecision {
+func (p *Policy) Check(org OrganizationRef) ExclusionDecision {
 	if p.employed {
 		if _, ok := entryRule(p.employer, org); ok {
 			return ExclusionDecision{Excluded: true, Rule: RuleCurrentEmployer, Entry: EntryCurrentEmployer}
@@ -84,7 +90,7 @@ func (p *DiscretionPolicy) Check(org OrganizationRef) ExclusionDecision {
 
 // entryRule reports which rule matched entry against org (the domain rule is
 // checked before the name rule), or ("", false) when neither matched.
-func entryRule(entry OrgEntry, org OrganizationRef) (string, bool) {
+func entryRule(entry profile.OrgEntry, org OrganizationRef) (string, bool) {
 	for _, d := range entry.Domains {
 		for _, c := range org.Domains {
 			if domainMatches(d, c) {

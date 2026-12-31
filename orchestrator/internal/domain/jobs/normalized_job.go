@@ -1,4 +1,6 @@
-package domain
+// Package jobs holds the job-posting domain types: the engine's NormalizedJob
+// normalization output and the Offer aggregate with its CHECK-pinned status.
+package jobs
 
 // NormalizedJob is the engine's normalization output (#1's Job shape).
 //

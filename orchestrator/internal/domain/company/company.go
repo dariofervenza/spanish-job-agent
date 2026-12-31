@@ -1,4 +1,6 @@
-package domain
+// Package company holds the Company aggregate (a discovered employer) and its
+// decision-maker Contacts. Pure data — discovery (#9) and storage (#6) own the rest.
+package company
 
 // Company is a discovered employer. Contract-level only; the research spec
 // (#9) owns discovery and the storage spec (#6) owns the schema. Excluded

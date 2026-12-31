@@ -1,6 +1,11 @@
 package domain
 
-import "context"
+import (
+	"context"
+
+	"github.com/dariofervenza/spanish-job-agent/orchestrator/internal/domain/jobs"
+	"github.com/dariofervenza/spanish-job-agent/orchestrator/internal/domain/profile"
+)
 
 // AbstractEngine is the live gRPC-client boundary to the Rust engine's
 // NormalizationService (#1's .proto — the single source of truth). ONE
@@ -13,7 +18,7 @@ import "context"
 // services (extraction, scoring, research, drafting, proposals) sit beside
 // this port later.
 type AbstractEngine interface {
-	NormalizeJobs(ctx context.Context, rawJobJSONs []string) ([]NormalizedJob, error)
+	NormalizeJobs(ctx context.Context, rawJobJSONs []string) ([]jobs.NormalizedJob, error)
 }
 
 // AbstractCvTextExtractor extracts the plain text of one CV file (PDF or DOCX).
@@ -34,7 +39,7 @@ type AbstractCvTextExtractor interface {
 // naming the field path + the rule — never a field value. A later feature may
 // serve the profile from elsewhere behind the same port.
 type AbstractProfileSource interface {
-	Load(path string) (*DeveloperProfile, error)
+	Load(path string) (*profile.DeveloperProfile, error)
 }
 
 // The declared boundaries below are empty interfaces: the foundation fixes
