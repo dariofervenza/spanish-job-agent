@@ -1,7 +1,7 @@
 //! Prompt-fixture tests: the ten engine/prompts files exist and are structurally sound.
 use base_engine::di::load_prompt_store;
 use base_engine::domain::prompt::PromptError;
-use base_engine::domain::task_type::TaskType;
+use base_engine::domain::vocabulary::task_type::TaskType;
 use base_engine::settings::config::load_config;
 use std::fs;
 use std::str::FromStr;

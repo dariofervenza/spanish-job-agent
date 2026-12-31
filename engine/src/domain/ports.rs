@@ -1,10 +1,10 @@
 //! Domain ports: the behaviors infrastructure implements for the domain.
 
-use crate::domain::completions::{Completion, CompletionRequest};
 use crate::domain::error::DomainError;
 use crate::domain::job::{Job, RawJob};
+use crate::domain::model::completions::{Completion, CompletionRequest};
 use crate::domain::prompt::{PromptContent, PromptError};
-use crate::domain::task_type::TaskType;
+use crate::domain::vocabulary::task_type::TaskType;
 
 /// The model client: the one completion seam every AI capability reaches the
 /// model through. The infrastructure adapter speaks the OpenAI-compatible

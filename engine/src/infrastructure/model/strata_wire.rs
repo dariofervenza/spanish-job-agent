@@ -6,9 +6,9 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-use crate::domain::completions::{Completion, CompletionRequest, Usage};
 use crate::domain::error::DomainError;
-use crate::domain::messages::{MessageRole, ToolCall, ToolDefinition};
+use crate::domain::model::completions::{Completion, CompletionRequest, Usage};
+use crate::domain::model::messages::{MessageRole, ToolCall, ToolDefinition};
 
 // --- request wire DTOs (only-set params are absent as keys) ---
 

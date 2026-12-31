@@ -1,8 +1,8 @@
 //! Port-shape tests: `ModelClientPort` is object-safe and a local fake can implement
 //! it — the seam #3's resolution tests (acceptance 8) and every capability rely on.
 use async_trait::async_trait;
-use base_engine::domain::completions::{Completion, CompletionRequest};
 use base_engine::domain::error::DomainError;
+use base_engine::domain::model::completions::{Completion, CompletionRequest};
 use base_engine::domain::ports::ModelClientPort;
 use std::sync::{Arc, Mutex};
 

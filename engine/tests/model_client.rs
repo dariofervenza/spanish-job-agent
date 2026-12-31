@@ -3,11 +3,11 @@
 #[path = "support/fake_strata.rs"]
 pub mod fake_strata;
 
-use base_engine::domain::completions::CompletionRequest;
 use base_engine::domain::error::DomainError;
-use base_engine::domain::inference::ReasoningSetting;
-use base_engine::domain::messages::{Message, MessageRole, ToolDefinition};
-use base_engine::infrastructure::model_client::StrataModelClient;
+use base_engine::domain::model::completions::CompletionRequest;
+use base_engine::domain::model::inference::ReasoningSetting;
+use base_engine::domain::model::messages::{Message, MessageRole, ToolDefinition};
+use base_engine::infrastructure::model::model_client::StrataModelClient;
 use base_engine::settings::orchestrator_params::model::ModelSection;
 use base_engine::settings::secret::SecretRef;
 use fake_strata::Resp;

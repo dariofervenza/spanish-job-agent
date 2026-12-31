@@ -1,5 +1,5 @@
 //! Config schema tests: the sectioned config.yaml parses under the strict schema.
-use base_engine::domain::task_type::TaskType;
+use base_engine::domain::vocabulary::task_type::TaskType;
 use base_engine::settings::config::{load_config, LogLevel, SettingsError};
 use base_engine::settings::orchestrator_params::Config;
 use base_engine::settings::secret::SecretRef;

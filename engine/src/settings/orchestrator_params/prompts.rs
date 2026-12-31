@@ -2,7 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::domain::task_type::TaskType;
+use crate::domain::vocabulary::task_type::TaskType;
 use crate::settings::orchestrator_params::strict::strict_string;
 
 /// The `prompts` section (Rust-owned): one entry per canonical task, each a

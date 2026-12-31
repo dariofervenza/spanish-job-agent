@@ -1,11 +1,11 @@
 //! The completion value objects for the model-client port: the request the
 //! brain sends and the completion it gets back. Pure data — no serde, no HTTP,
 //! no async-runtime imports (domain purity, spec #1). The sampling/reasoning
-//! value objects are the canonical ones from [`crate::domain::inference`]
+//! value objects are the canonical ones from [`crate::domain::model::inference`]
 //! (same layer — reused, not mirrored).
 
-use crate::domain::inference::{ReasoningSetting, SamplingParams};
-use crate::domain::messages::{Message, ToolCall, ToolDefinition};
+use crate::domain::model::inference::{ReasoningSetting, SamplingParams};
+use crate::domain::model::messages::{Message, ToolCall, ToolDefinition};
 
 /// One fully-resolved completion request: effective values only (resolved
 /// model id, rendered messages, resolved params). The client never consumes
@@ -17,10 +17,10 @@ pub struct CompletionRequest {
     /// The ordered conversation (system + user at minimum).
     pub messages: Vec<Message>,
     /// The sampling params (only the set ones reach the wire) — the canonical
-    /// [`crate::domain::inference::SamplingParams`], shared with the resolver.
+    /// [`crate::domain::model::inference::SamplingParams`], shared with the resolver.
     pub sampling: SamplingParams,
     /// The optional reasoning setting — the effort's validated wire spelling
-    /// ([`crate::domain::inference::ReasoningSetting`]).
+    /// ([`crate::domain::model::inference::ReasoningSetting`]).
     pub reasoning: Option<ReasoningSetting>,
     /// Whether the model should produce a chain-of-thought. `Some(false)`
     /// disables thinking (strata wire: `chat_template_kwargs.enable_thinking`),

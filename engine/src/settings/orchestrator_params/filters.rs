@@ -4,7 +4,7 @@ use std::str::FromStr;
 
 use serde::{Deserialize, Serialize};
 
-use crate::domain::location_policy::LocationPolicyValue;
+use crate::domain::vocabulary::location_policy::LocationPolicyValue;
 use crate::settings::orchestrator_params::strict::{strict_string_list, strict_string_list_opt};
 
 /// The `filters` section (Go-owned): the deterministic filter configuration

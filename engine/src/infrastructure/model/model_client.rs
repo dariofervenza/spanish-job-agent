@@ -9,10 +9,10 @@ use std::time::Duration;
 use async_trait::async_trait;
 use tokio_stream::StreamExt as _;
 
-use crate::domain::completions::{Completion, CompletionRequest};
 use crate::domain::error::DomainError;
+use crate::domain::model::completions::{Completion, CompletionRequest};
 use crate::domain::ports::ModelClientPort;
-use crate::infrastructure::strata_wire;
+use crate::infrastructure::model::strata_wire;
 
 /// The strata model client. Stateless: it persists nothing and holds no
 /// conversation state between calls.

@@ -12,7 +12,7 @@
 //! the `env:` secret grammar; `validation` — the section-validation rules.
 //! The typed per-binary materializers (`EngineSettings`, Go's `Settings` in
 //! #2) are built from that schema. The prompt system (feature #3) lives in
-//! the domain (`domain::prompt` policy + `domain::reasoning`/`inference`
+//! the domain (`domain::prompt` policy + `domain::model::reasoning`/`inference`
 //! value objects) and the infrastructure loader (`prompt_loader`).
 
 pub mod config;

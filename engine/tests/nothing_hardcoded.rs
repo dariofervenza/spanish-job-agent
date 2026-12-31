@@ -2,7 +2,7 @@
 //! request; no prompt text or per-task model constants live outside the
 //! settings/prompt loaders.
 use base_engine::di::{load_prompt_store, resolve};
-use base_engine::domain::task_type::TaskType;
+use base_engine::domain::vocabulary::task_type::TaskType;
 use base_engine::settings::config::load_config;
 use std::fmt::Write as _;
 use std::fs;
@@ -95,7 +95,7 @@ fn no_prompt_text_or_model_constants_outside_loaders() {
         let rel = path.display().to_string();
         let is_prompt_system = rel.starts_with("src/settings")
             || rel == "src/domain/prompt.rs"
-            || rel == "src/domain/reasoning.rs"
+            || rel == "src/domain/model/reasoning.rs"
             || rel == "src/domain/ports.rs"
             || rel == "src/infrastructure/prompt_loader.rs";
         if is_prompt_system {

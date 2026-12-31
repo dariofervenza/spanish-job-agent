@@ -1,12 +1,12 @@
 //! The `model` section (Rust-owned): endpoint, credentials reference, the
 //! default model id, and per-task overrides. The reasoning-effort vocabularies
-//! live in the domain (`crate::domain::reasoning`); the sampling/reasoning
-//! value objects live in `crate::domain::inference`.
+//! live in the domain (`crate::domain::model::reasoning`); the sampling/reasoning
+//! value objects live in `crate::domain::model::inference`.
 
 use serde::{Deserialize, Serialize};
 
-use crate::domain::inference::{ModelSettings, ReasoningSetting, SamplingParams};
-use crate::domain::task_type::TaskType;
+use crate::domain::model::inference::{ModelSettings, ReasoningSetting, SamplingParams};
+use crate::domain::vocabulary::task_type::TaskType;
 use crate::settings::orchestrator_params::strict::{strict_string, strict_string_opt};
 use crate::settings::secret::SecretRef;
 
@@ -102,7 +102,7 @@ impl ModelTasks {
 // `TaskOverride` carries the six sampling params INLINE (flat under the task
 // in the YAML, with `deny_unknown_fields`): serde's `deny_unknown_fields` is
 // inert under `#[serde(flatten)]`, so the resolved-request VO
-// (`crate::domain::inference::SamplingParams`) can't be flattened in — the
+// (`crate::domain::model::inference::SamplingParams`) can't be flattened in — the
 // flat YAML + strict unknown-key rejection require real inline fields. The
 // config→domain mapping is `TaskOverride::to_model_settings`.
 
@@ -160,7 +160,7 @@ impl TaskOverride {
     }
 }
 
-// `ReasoningSetting` is a DOMAIN type (`crate::domain::inference`) — domain
+// `ReasoningSetting` is a DOMAIN type (`crate::domain::model::inference`) — domain
 // forbids serde (the architecture purity scan), so settings supplies its
 // serialization HERE, replicating the wire shape (`{ effort: <strict string> }`,
 // unknown keys rejected). The `LocationPolicyValue` pattern: settings depends

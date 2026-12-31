@@ -16,9 +16,9 @@ use std::collections::HashMap;
 use std::hash::BuildHasher;
 use std::str::FromStr;
 
-use crate::domain::inference::{ModelSettings, ReasoningSetting, SamplingParams};
-use crate::domain::reasoning::reasoning_effort_wire_values;
-use crate::domain::task_type::TaskType;
+use crate::domain::model::inference::{ModelSettings, ReasoningSetting, SamplingParams};
+use crate::domain::model::reasoning::reasoning_effort_wire_values;
+use crate::domain::vocabulary::task_type::TaskType;
 
 /// One prompt file's content (the parsed + validated `engine/prompts/<task>.yaml`):
 /// the templates, the declared variables, and the optional authored model

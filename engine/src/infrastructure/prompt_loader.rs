@@ -17,10 +17,10 @@ use std::path::PathBuf;
 
 use serde::Deserialize;
 
-use crate::domain::inference::{ModelSettings, ReasoningSetting, SamplingParams};
+use crate::domain::model::inference::{ModelSettings, ReasoningSetting, SamplingParams};
 use crate::domain::ports::AbstractPromptSource;
 use crate::domain::prompt::{validate_prompt, PromptContent, PromptError};
-use crate::domain::task_type::TaskType;
+use crate::domain::vocabulary::task_type::TaskType;
 
 /// One parsed prompt file (`engine/prompts/<task>.yaml`). Owned by this module
 /// (not settings): the `model` bundle is [`BundleWire`].

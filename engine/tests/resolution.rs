@@ -2,7 +2,7 @@
 //! contract (spec §prompt resolution; acceptance 8 + 10).
 use base_engine::di::{load_prompt_store, resolve};
 use base_engine::domain::prompt::{render, PromptError};
-use base_engine::domain::task_type::TaskType;
+use base_engine::domain::vocabulary::task_type::TaskType;
 use base_engine::settings::config::load_config;
 use std::collections::HashMap;
 use std::fmt::Write as _;

@@ -6,8 +6,8 @@
 
 use strum::VariantArray as _;
 
-use crate::domain::reasoning::reasoning_effort_wire_values;
-use crate::domain::task_type::TaskType;
+use crate::domain::model::reasoning::reasoning_effort_wire_values;
+use crate::domain::vocabulary::task_type::TaskType;
 use crate::settings::config::SettingsError;
 use crate::settings::orchestrator_params::daemon::DaemonSection;
 use crate::settings::orchestrator_params::model::TaskOverride;
