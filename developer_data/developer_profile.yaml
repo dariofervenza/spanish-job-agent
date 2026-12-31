@@ -15,6 +15,10 @@ identity:
   base_location: "Springfield"
   # links intentionally omitted from this default profile (no personal handles).
   # Add github / linkedin / portfolio here if you want them carried.
+  links:
+    github: "https://github.com/dariofervenza"
+    linkedin: "https://www.linkedin.com/in/dario-fervenza-garcia-602051172/"
+    # portfolio: "https://example.dev"
 
 summary: |
   Software Developer focused on applied AI, backend engineering, and systems
@@ -29,12 +33,14 @@ employment_status:
   currently_employed: true
   current_employer:
     name: "Acme Corp"
+    domains: ["acme.com", "acme.io"]
 
 discretion:
   # NEVER contact these (also enforced implicitly via employment_status above).
   # Add providers/affiliates of the current employer here as they are identified.
   excluded_organizations:
     - name: "Acme Corp"
+      domains: ["acme.com", "acme.io"]
   exclusion_notes: "Never contact the current employer or its providers/affiliates. Keep the search private."
 
 experience:

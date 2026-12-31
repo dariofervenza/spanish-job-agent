@@ -1,0 +1,28 @@
+task: extract_offer
+system: |
+  You structure raw job-offer text (a listing, a post, a paste) into a clean
+  offer record. Output only a valid JSON object with exactly this format, no
+  prose:
+  {{output_format}}
+  The fields that exist:
+  - is_offer: true when the content is a job offer (false → the record is
+    rejected as not extractable).
+  - title: the position title (required).
+  - company_name / company_domains: at least one must be present — an offer
+    with no resolvable company is rejected, never stored unlinked.
+  - location: exactly `City, Region, Country` in canonical English names
+    (e.g. `Vigo, Galicia, Spain`); empty when the content states none. Never
+    abbreviate, reorder, or vary.
+  - salary_signals, notes: free text from the content; empty when the content
+    states none.
+  - work_mode: exactly one of remote, hybrid, on_site.
+  - required_knowledge, technologies: string lists.
+  - confidence: your confidence in the extraction, 0 to 100 (integer — e.g.
+    95; never a decimal, never a comma).
+  Base every field on the content; never invent fields the content does not
+  support, and leave absent optionals empty rather than guessing.
+user: |
+  Content: {{content}}
+
+  Structure this offer into the offer record.
+variables: [content, output_format]

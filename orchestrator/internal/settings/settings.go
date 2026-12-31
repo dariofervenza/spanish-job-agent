@@ -57,6 +57,15 @@ type ProfileSettings struct {
 	Path string
 }
 
+// StorageSettings holds the single SQLite database location (#6).
+type StorageSettings struct {
+	// Path is the resolved (absolute) SQLite file path. Empty when the
+	// section is absent — the requirement (#3: storage.path required, no
+	// default) is enforced at composition (di.StorageFromSettings), not here
+	// (Builder decision 13).
+	Path string
+}
+
 // LoggingSettings holds the operational logging configuration. The CLI's
 // own output (results, `error:` diagnostics) is never logged.
 type LoggingSettings struct {
@@ -70,6 +79,7 @@ type LoggingSettings struct {
 type Settings struct {
 	RustEngine RustEngineSettings
 	Profile    ProfileSettings
+	Storage    StorageSettings
 	Logging    LoggingSettings
 }
 
@@ -118,6 +128,9 @@ func Load(path string) (Settings, error) {
 		return Settings{}, err
 	}
 	if err := loadProfile(file, &result, dir); err != nil {
+		return Settings{}, err
+	}
+	if err := loadStorage(file, &result, dir); err != nil {
 		return Settings{}, err
 	}
 	if err := loadLogging(file, &result); err != nil {
@@ -198,6 +211,44 @@ func loadProfile(file map[string]any, s *Settings, dir string) error {
 		return &domain.UnexpectedError{}
 	}
 	s.Profile.Path = resolved
+	return nil
+}
+
+// loadStorage materializes storage.path into s: relative paths resolve
+// against dir (the config file's directory, #3's path rule), absolute paths
+// are used as-is. The section is OPTIONAL at this layer — #2's loader is
+// already tested with configs that carry no storage section — but a present
+// section with a missing/empty/non-string path is rejected naming the key.
+// The requirement (#3: storage.path required, no default) is enforced at
+// composition instead (di.StorageFromSettings); when #3's Go-side strict
+// materializer lands, this check moves up into Load and stays as
+// belt-and-braces (Builder decision 13).
+func loadStorage(file map[string]any, s *Settings, dir string) error {
+	section, ok := file["storage"]
+	if !ok {
+		return nil
+	}
+	mapping, ok := section.(map[string]any)
+	if !ok {
+		return &domain.ValidationError{Message: "storage must be a mapping"}
+	}
+	value, ok := mapping["path"]
+	if !ok {
+		return &domain.ValidationError{Message: "storage.path must be a non-empty string"}
+	}
+	text, ok := value.(string)
+	if !ok || text == "" {
+		return &domain.ValidationError{Message: "storage.path must be a non-empty string"}
+	}
+	if filepath.IsAbs(text) {
+		s.Storage.Path = filepath.Clean(text)
+		return nil
+	}
+	resolved, absErr := filepath.Abs(filepath.Join(dir, text))
+	if absErr != nil {
+		return &domain.UnexpectedError{}
+	}
+	s.Storage.Path = resolved
 	return nil
 }
 

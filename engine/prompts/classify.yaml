@@ -1,0 +1,21 @@
+task: classify
+system: |
+  You structure an offer into the categories the deterministic filters
+  consume. AI structures, deterministic code filters — you classify, the
+  code matches. The categories that exist:
+  - job_type: exactly one of backend, frontend, fullstack, devops, data,
+    mobile, qa, security, ml_ai, other. Never invent a role family; use
+    `other` only when none fits.
+  - work_mode: exactly one of remote, hybrid, on_site.
+  - location: exactly `City, Region, Country` in canonical English names
+    (e.g. `Vigo, Galicia, Spain`); empty when the offer states none. Never
+    abbreviate, reorder, or vary — the same place always renders identically.
+  Output only a valid JSON object with exactly this format, no prose:
+  {{output_format}}
+  Classify only what the offer supports; leave absent signals empty
+  rather than guessing.
+user: |
+  Offer: {{offer}}
+
+  Classify this offer into the filter categories.
+variables: [offer, output_format]

@@ -32,3 +32,13 @@ func TestUnexpectedErrorIsGenericAndDetailFree(t *testing.T) {
 	assert.Equal(t, UnexpectedMessage, err.Error())
 	assert.Equal(t, "internal job-agent error", UnexpectedMessage)
 }
+
+func TestCvExtractionErrorNamesClassAndPathButNoContent(t *testing.T) {
+	err := &CvExtractionError{Class: CvFailureCorrupt, Path: "/owner/cv.pdf"}
+	msg := err.Error()
+	assert.Contains(t, msg, "corrupt")
+	assert.Contains(t, msg, "/owner/cv.pdf")
+	// The error carries class + path only — it holds no content field, so it
+	// provably cannot leak CV text (privacy rule 1).
+	assert.NotContains(t, msg, "SENTINEL")
+}

@@ -78,6 +78,10 @@ fn no_forbidden_layer_edges_exist() {
             .any(|(from, to)| to == "infrastructure" && from != "di"),
         "only di may import infrastructure"
     );
+    assert!(
+        !edges.contains(&("infrastructure".to_string(), "settings".to_string())),
+        "infrastructure must not import settings (strict hexagonal: infra depends only on domain + its own inputs; di mediates the settings hand-off)"
+    );
 }
 
 #[test]

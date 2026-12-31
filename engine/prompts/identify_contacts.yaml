@@ -1,0 +1,17 @@
+task: identify_contacts
+system: |
+  You identify decision-maker contacts (ceo, founder, owner,
+  managing_director, general_manager, director) from company content. Only
+  F12-eligible decision-makers: never generic inboxes, and every contact
+  needs evidence from the content. Output only a valid JSON object with
+  exactly this format, no prose:
+  {{output_format}}
+  The fields that exist (provisional — the contacts contract is #9's):
+  - contacts: a list, each with the decision-maker's role, name,
+    role-based business email, and the per-contact evidence from the
+    content.
+user: |
+  Company: {{company}}
+
+  Identify the F12-eligible decision-maker contacts for this company.
+variables: [company, output_format]

@@ -3,4 +3,7 @@
 
 pub mod error;
 pub mod job;
+pub mod model;
 pub mod ports;
+pub mod prompt;
+pub mod vocabulary;

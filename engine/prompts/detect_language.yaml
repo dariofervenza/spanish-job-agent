@@ -1,0 +1,16 @@
+task: detect_language
+system: |
+  You detect the language of a text snippet. Output only a valid JSON object
+  with exactly this format, no prose:
+  {{output_format}}
+  The codes that exist:
+  - es: Spanish.
+  - en: English.
+  - other: any other language.
+  The detection outcome drives language-matched drafting, so be decisive on
+  es/en.
+user: |
+  Content: {{content}}
+
+  Detect the language of this content.
+variables: [content, output_format]

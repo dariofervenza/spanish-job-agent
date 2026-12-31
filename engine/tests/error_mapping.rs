@@ -87,3 +87,22 @@ fn unexpected_infrastructure_failure_yields_generic_message() {
     assert_eq!(status.message(), GENERIC_UNEXPECTED_MESSAGE);
     assert_eq!(GENERIC_UNEXPECTED_MESSAGE, "internal engine error");
 }
+
+#[test]
+fn rate_limited_maps_to_resource_exhausted() {
+    // The settled fifth model error (#5 OQ-5 / #7 OQ-16): first-class, typed,
+    // RESOURCE_EXHAUSTED — never folded into model_refused, never a generic INTERNAL.
+    meaningful(
+        &DomainError::RateLimited {
+            message: "slow down".into(),
+        },
+        Code::ResourceExhausted,
+    );
+    assert_eq!(
+        to_status(&DomainError::RateLimited {
+            message: "slow down".into()
+        })
+        .message(),
+        "slow down"
+    );
+}
