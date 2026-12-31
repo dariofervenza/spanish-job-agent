@@ -100,3 +100,23 @@ func TestInvalidLoggingLevelFailsStartup(t *testing.T) {
 	_, err := settings.Load(writeConfig(t, "logging:\n  level: \"verbose\"\n"))
 	assert.Contains(t, validationMessage(t, err), "logging.level")
 }
+
+func TestStoragePathMaterializes(t *testing.T) {
+	path := writeConfig(t, "storage:\n  path: job-agent.db\n")
+	s, err := settings.Load(path)
+	require.NoError(t, err)
+	assert.Equal(t, filepath.Join(filepath.Dir(path), "job-agent.db"), s.Storage.Path,
+		"relative storage.path resolves against the config directory (#3's path rule)")
+}
+
+func TestStoragePathAbsentStaysEmpty(t *testing.T) {
+	path := writeConfig(t, "rust_engine:\n  address: \"http://127.0.0.1:50051\"\n")
+	s, err := settings.Load(path)
+	require.NoError(t, err, "#2's loader must stay green for configs without a storage section")
+	assert.Empty(t, s.Storage.Path, "Storage.Path must be empty when the section is absent")
+}
+
+func TestStoragePathPresentButEmptyFails(t *testing.T) {
+	_, err := settings.Load(writeConfig(t, "storage:\n  path: \"\"\n"))
+	assert.Contains(t, validationMessage(t, err), "storage.path")
+}

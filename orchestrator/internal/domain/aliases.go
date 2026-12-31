@@ -21,13 +21,22 @@ import (
 // NormalizedJob is re-exported from the jobs package.
 type NormalizedJob = jobs.NormalizedJob
 
+// NormalizeKey is re-exported from the jobs package (it owns the function:
+// Offer.ContentHash — the only domain-layer consumer — cannot import this
+// package without a cycle). The canonical surface for infrastructure.
+var NormalizeKey = jobs.NormalizeKey
+
 // Offer is re-exported from the jobs package.
 type Offer = jobs.Offer
 
 // OfferStatus is re-exported from the jobs package.
 type OfferStatus = jobs.OfferStatus
 
-// Offer lifecycle states, re-exported from the jobs package.
+// WorkMode is re-exported from the jobs package (mirrors the engine's shared
+// vocabulary — engine/src/domain/vocabulary/taxonomy.rs).
+type WorkMode = jobs.WorkMode
+
+// Offer lifecycle states + work modes, re-exported from the jobs package.
 const (
 	OfferNew         = jobs.OfferNew
 	OfferFiltered    = jobs.OfferFiltered
@@ -35,6 +44,10 @@ const (
 	OfferShortlisted = jobs.OfferShortlisted
 	OfferDiscarded   = jobs.OfferDiscarded
 	OfferApplied     = jobs.OfferApplied
+
+	WorkModeRemote = jobs.WorkModeRemote
+	WorkModeHybrid = jobs.WorkModeHybrid
+	WorkModeOnSite = jobs.WorkModeOnSite
 )
 
 // --- profile (profile.go) ---
@@ -86,10 +99,17 @@ type CvFile = profile.CvFile
 // Company is re-exported from the company package.
 type Company = company.Company
 
-// Contact is re-exported from the company package.
-type Contact = company.Contact
+// Classification is re-exported from the company package (mirrors the
+// engine's shared vocabulary — engine/src/domain/vocabulary/taxonomy.rs).
+type Classification = company.Classification
 
-// --- outreach (draft.go, outreach.go) ---
+// Company classifications, re-exported from the company package.
+const (
+	ClassificationActive    = company.ClassificationActive
+	ClassificationPotential = company.ClassificationPotential
+)
+
+// --- outreach (draft.go, contact.go) ---
 
 // Draft is re-exported from the outreach package.
 type Draft = outreach.Draft
@@ -100,13 +120,14 @@ type Language = outreach.Language
 // DraftStatus is re-exported from the outreach package.
 type DraftStatus = outreach.DraftStatus
 
-// Outreach is re-exported from the outreach package.
-type Outreach = outreach.Outreach
+// Contact is re-exported from the outreach package (#6's contacts-table
+// aggregate; it supersedes the foundation's Outreach sketch).
+type Contact = outreach.Contact
 
-// OutreachStatus is re-exported from the outreach package.
-type OutreachStatus = outreach.Status
+// ContactStatus is re-exported from the outreach package.
+type ContactStatus = outreach.ContactStatus
 
-// Draft languages + draft/outreach lifecycle states, re-exported from the
+// Draft languages + draft/contact lifecycle states, re-exported from the
 // outreach package.
 const (
 	LanguageES = outreach.LanguageES
@@ -119,13 +140,13 @@ const (
 	DraftSent       = outreach.DraftSent
 	DraftSendFailed = outreach.DraftSendFailed
 
-	OutreachProposed  = outreach.OutreachProposed
-	OutreachSent      = outreach.OutreachSent
-	OutreachReplied   = outreach.OutreachReplied
-	OutreachInterview = outreach.OutreachInterview
-	OutreachOffer     = outreach.OutreachOffer
-	OutreachRejected  = outreach.OutreachRejected
-	OutreachGhosted   = outreach.OutreachGhosted
+	ContactProposed  = outreach.ContactProposed
+	ContactSent      = outreach.ContactSent
+	ContactReplied   = outreach.ContactReplied
+	ContactInterview = outreach.ContactInterview
+	ContactOffer     = outreach.ContactOffer
+	ContactRejected  = outreach.ContactRejected
+	ContactGhosted   = outreach.ContactGhosted
 )
 
 // --- discretion (discretion.go) ---

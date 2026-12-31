@@ -6,8 +6,12 @@
 // (only stdlib and its own subpackages); context.Context is allowed in port
 // signatures per the spec's own sketch.
 //
-// Reserved aggregates later specs own — named here so later specs know the
-// orchestrator owns them; their shape is out of foundation scope:
-// ResearchRun (#17/#19), WorkerState/Checkpoint (#17), GraphEdge (#22),
-// ProfileCVRef (#4).
+// Aggregate homes: the concept aggregates live in concept subpackages (jobs,
+// profile, company, outreach, discretion) and are re-exported here by
+// aliases.go so `domain.X` keeps resolving. #6's pipeline records that have
+// no concept home — ResearchRun, WorkerState, ProfileCVRef, ActionProposal —
+// live in this package. The foundation's reserved GraphEdge never becomes a
+// type: #6 settled that graph edges are NOT materialized — #22 computes
+// technology overlap at query time over the stored technologies/tech_stack
+// columns.
 package domain

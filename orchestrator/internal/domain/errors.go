@@ -90,3 +90,48 @@ type CvExtractionError struct {
 func (e *CvExtractionError) Error() string {
 	return "cv extraction failed (" + string(e.Class) + "): " + e.Path
 }
+
+// DuplicateError is a typed constraint violation: a UNIQUE/dedup-key
+// collision. It carries ONLY the entity name — never the colliding key value
+// (an email or normalized name must not reach a log).
+type DuplicateError struct {
+	Entity string
+}
+
+func (e *DuplicateError) Error() string {
+	return fmt.Sprintf("a %s with these identifying values already exists", e.Entity)
+}
+
+// ForeignKeyError is a typed constraint violation: a referenced row does not
+// exist (fail-closed — an offer with an unknown company_id is rejected, never
+// stored unlinked). It carries only the referenced entity name.
+type ForeignKeyError struct {
+	Reference string
+}
+
+func (e *ForeignKeyError) Error() string {
+	return fmt.Sprintf("the referenced %s does not exist", e.Reference)
+}
+
+// InvalidValueError is a typed constraint violation: a value outside the
+// column's CHECK enum. It carries only the field path (table.column) — never
+// the rejected value.
+type InvalidValueError struct {
+	Field string
+}
+
+func (e *InvalidValueError) Error() string {
+	return fmt.Sprintf("%q is not an allowed value", e.Field)
+}
+
+// NotFoundError is the typed missing-row error every Get/GetByID returns: the
+// row does not exist. It carries only the entity name (never a query, key
+// value, or path) and keeps a missing row from surfacing as a zero value or a
+// leaked driver error.
+type NotFoundError struct {
+	Entity string
+}
+
+func (e *NotFoundError) Error() string {
+	return fmt.Sprintf("no such %s", e.Entity)
+}

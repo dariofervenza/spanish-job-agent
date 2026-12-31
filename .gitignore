@@ -38,6 +38,15 @@ go.work.sum
 # see orchestrator/README.md for the required toolchain)
 *.pb.go
 
+# Generated Ent persistence code (the entc output: Go structs, typed client,
+# queries, and the migrate package). Regenerate from the orchestrator dir:
+#   go generate ./ent    (or sh scripts/gen-ent.sh)
+# Only the hand-written schema definitions (ent/schema/) and the go:generate
+# tool directive (ent/generate.go) are committed — same rule as *.pb.go.
+orchestrator/ent/*
+!orchestrator/ent/schema/
+!orchestrator/ent/generate.go
+
 # Rust build artifacts. cargo writes to target/ (including the proto code
 # build.rs compiles into $OUT_DIR), so generated Rust code never lands in the
 # source tree and must never be committed.

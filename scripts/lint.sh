@@ -13,8 +13,9 @@
 #        Rust (engine):       cargo fmt --check, cargo clippy --all-targets -D warnings
 #                             -W clippy::pedantic (the hardened gate).
 #
-# The Go gates need the generated contract on disk (the enginev1 package must typecheck), so
-# this runs scripts/gen.sh first. Set GEN=0 on a machine without buf / the plugins on PATH.
+# The Go gates need the generated gRPC contract AND the generated Ent entities on disk
+# (the enginev1 + ent packages must typecheck), so this runs scripts/gen.sh +
+# scripts/gen-ent.sh first. Set GEN=0 on a machine without buf / the plugins on PATH.
 #
 #   sh scripts/lint.sh
 set -u
@@ -80,6 +81,7 @@ gate() {
 if [ "${GEN:-1}" = 1 ]; then
     group generate
     gate generate "gen.sh" sh scripts/gen.sh
+    gate generate "gen-ent.sh" sh scripts/gen-ent.sh
 fi
 
 group go

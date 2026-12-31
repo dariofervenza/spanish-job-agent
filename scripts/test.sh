@@ -10,8 +10,9 @@
 # gets the same text without escapes.
 #
 # `go test -count=1` keeps the Go cache from answering a passing run for a package that
-# changed. The Go suite needs the generated contract on disk (it is gitignored), so this
-# runs scripts/gen.sh first; set GEN=0 on a machine without buf / the plugins on PATH.
+# changed. The Go suite needs the generated gRPC contract AND the generated Ent entities
+# on disk (both gitignored), so this runs scripts/gen.sh + scripts/gen-ent.sh first; set
+# GEN=0 on a machine without buf / the plugins on PATH.
 #
 #   sh scripts/test.sh
 set -u
@@ -77,6 +78,7 @@ gate() {
 if [ "${GEN:-1}" = 1 ]; then
     group generate
     gate generate "gen.sh" sh scripts/gen.sh
+    gate generate "gen-ent.sh" sh scripts/gen-ent.sh
 fi
 
 group go

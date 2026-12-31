@@ -44,28 +44,15 @@ type AbstractProfileSource interface {
 
 // The declared boundaries below are empty interfaces: the foundation fixes
 // that they exist as domain ports, injectable via di. Their method surfaces
-// are owned by the named specs, not this one.
+// are owned by the named specs, not this one. (The five storage repository
+// placeholders that lived here moved to storage_ports.go — #6 gave them their
+// surfaces; AbstractWorkerStateStore became AbstractWorkerStateRepository.)
 //
 // HOUSE NAMING CONVENTION: domain ports (Go interfaces / Rust traits) are
 // prefixed `Abstract` (AbstractEngine, AbstractOfferRepository, …) so an
 // abstraction is recognizable at a glance and concrete adapters never carry
 // the prefix. The single-job case of a list-only operation is a one-element
 // batch (see AbstractEngine); there are no separate single-item methods.
-
-// AbstractOfferRepository is the Offer persistence boundary (storage spec #6).
-type AbstractOfferRepository interface{}
-
-// AbstractCompanyRepository is the Company persistence boundary (storage spec #6).
-type AbstractCompanyRepository interface{}
-
-// AbstractDraftRepository is the Draft persistence boundary (storage spec #6).
-type AbstractDraftRepository interface{}
-
-// AbstractOutreachRepository is the Outreach persistence boundary (storage spec #6).
-type AbstractOutreachRepository interface{}
-
-// AbstractWorkerStateStore is the daemon checkpoint boundary (research-loop spec #17).
-type AbstractWorkerStateStore interface{}
 
 // AbstractPortalConnector is the portal fetch boundary (connector specs #11–#16;
 // ONE shared port for all connectors — the owner's DDD rule).
@@ -77,8 +64,36 @@ type AbstractMailer interface{}
 
 // AbstractUnitOfWork is the transaction boundary the repositories enlist in
 // (storage spec #6 owns the commit/rollback surface and repository
-// enlistment). Unit-of-work rule: repository writes ACCUMULATE in the unit;
-// the use case COMMITS at the end of the operation when it explicitly
-// commits, and the unit ROLLS BACK by default otherwise — no partial write
-// survives an operation that did not commit.
-type AbstractUnitOfWork interface{}
+// enlistment). Unit-of-work rule — the owner's pattern:
+//
+//	uow := factory()
+//	uow.Begin(ctx)          // start the transaction (once)
+//	defer uow.Close()       // rolls back anything uncommitted
+//	// run every operation, CHECKING ITS ERROR:
+//	if err := uow.Companies().Upsert(...); err != nil {
+//	    return err           // early return → the deferred Close rolls back
+//	}
+//	...
+//	return uow.Commit()     // commit explicitly, ONCE, when it all succeeded
+//
+// An error produced in the middle returns early, so the deferred Close rolls
+// the whole unit back — no partial write survives an operation that did not
+// commit. Commit is called exactly once, at the end of a complete transaction.
+type AbstractUnitOfWork interface {
+	// Begin starts the transaction. It may be called once per unit.
+	Begin(ctx context.Context) error
+	// Commit commits the transaction exactly once (after Begin, before Close).
+	Commit() error
+	// Close ends the unit: it rolls back an uncommitted transaction and is a
+	// no-op after Commit or without Begin. Safe to defer right after Begin.
+	Close() error
+	// The eight repositories, enlisted in the unit's transaction.
+	Companies() AbstractCompanyRepository
+	Offers() AbstractOfferRepository
+	Drafts() AbstractDraftRepository
+	Outreach() AbstractOutreachRepository
+	Runs() AbstractResearchRunRepository
+	WorkerState() AbstractWorkerStateRepository
+	CVRefs() AbstractProfileCVRefRepository
+	Proposals() AbstractActionProposalRepository
+}

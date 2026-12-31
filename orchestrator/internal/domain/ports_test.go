@@ -11,13 +11,7 @@ func (fakeEngine) NormalizeJobs(context.Context, []string) ([]NormalizedJob, err
 type fakeRepo struct{}
 
 var (
-	_ AbstractEngine             = fakeEngine{}
-	_ AbstractOfferRepository    = fakeRepo{}
-	_ AbstractCompanyRepository  = fakeRepo{}
-	_ AbstractDraftRepository    = fakeRepo{}
-	_ AbstractOutreachRepository = fakeRepo{}
-	_ AbstractWorkerStateStore   = fakeRepo{}
-	_ AbstractPortalConnector    = fakeRepo{}
-	_ AbstractMailer             = fakeRepo{}
-	_ AbstractUnitOfWork         = fakeRepo{}
+	_ AbstractEngine          = fakeEngine{}
+	_ AbstractPortalConnector = fakeRepo{}
+	_ AbstractMailer          = fakeRepo{}
 )

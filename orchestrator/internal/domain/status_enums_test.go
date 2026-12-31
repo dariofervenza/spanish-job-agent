@@ -7,13 +7,13 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// The value sets below are pinned by #6's CHECK constraints (offers.status,
-// drafts.status, contacts.status) — the spec calls lifecycle states "explicit
-// enums with CHECK constraints" (#6 req 5). These tests pin the Go enums to
-// those exact strings: a future "fix" to casing or spelling would break every
-// row against the DB CHECK, so the cross-spec contract is asserted here. The
-// owning specs (#8/#18 offers, #20/#21 drafts, #19 outreach) own the
-// TRANSITIONS (consumer logic), not these value sets.
+// The value sets below are pinned by #6 — originally DB CHECK constraints,
+// now Ent typed enums (the owner's amendment) that MIRROR the engine's shared
+// vocabulary (engine/src/domain/vocabulary/taxonomy.rs): a future "fix" to
+// casing or spelling would break every stored row and diverge from the
+// engine's enums, so the cross-spec contract is asserted here. The owning
+// specs (#8/#18 offers, #20/#21 drafts, #19 outreach) own the TRANSITIONS
+// (consumer logic), not these value sets.
 func TestOfferStatusValuesMatchTheStorageCheck(t *testing.T) {
 	assertValues(t, "OfferStatus",
 		[]string{"new", "filtered", "evaluated", "shortlisted", "discarded", "applied"},
@@ -26,10 +26,25 @@ func TestDraftStatusValuesMatchTheStorageCheck(t *testing.T) {
 		[]DraftStatus{DraftProposed, DraftEdited, DraftApproved, DraftDeclined, DraftSent, DraftSendFailed})
 }
 
-func TestOutreachStatusValuesMatchTheStorageCheck(t *testing.T) {
-	assertValues(t, "OutreachStatus",
+func TestContactStatusValuesMatchTheStorageCheck(t *testing.T) {
+	assertValues(t, "ContactStatus",
 		[]string{"proposed", "sent", "replied", "interview", "offer", "rejected", "ghosted"},
-		[]OutreachStatus{OutreachProposed, OutreachSent, OutreachReplied, OutreachInterview, OutreachOffer, OutreachRejected, OutreachGhosted})
+		[]ContactStatus{ContactProposed, ContactSent, ContactReplied, ContactInterview, ContactOffer, ContactRejected, ContactGhosted})
+}
+
+// WorkMode and Classification mirror the ENGINE's shared vocabulary
+// (engine/src/domain/vocabulary/taxonomy.rs — WorkMode / Classification);
+// the value sets must stay in sync with the Rust enums.
+func TestWorkModeValuesMatchTheEngineVocabulary(t *testing.T) {
+	assertValues(t, "WorkMode",
+		[]string{"remote", "hybrid", "on_site"},
+		[]WorkMode{WorkModeRemote, WorkModeHybrid, WorkModeOnSite})
+}
+
+func TestClassificationValuesMatchTheEngineVocabulary(t *testing.T) {
+	assertValues(t, "Classification",
+		[]string{"active", "potential"},
+		[]Classification{ClassificationActive, ClassificationPotential})
 }
 
 // assertValues pins an enum's constants to #6's CHECK list, in order.

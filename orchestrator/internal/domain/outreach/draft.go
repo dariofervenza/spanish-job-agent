@@ -1,3 +1,5 @@
+// Package outreach holds the Draft and Contact aggregates and their
+// CHECK-pinned lifecycle statuses + draft languages. Pure data.
 package outreach
 
 import "time"
@@ -31,20 +33,28 @@ const (
 	DraftSendFailed DraftStatus = "send_failed"
 )
 
-// Draft is an email draft. Contract-level only: #20 owns generation, #21
-// owns the approval lifecycle and the only send path. ApprovalStatus (mapped
-// to #6's `drafts.status`) is a CHECK-pinned enum; #20/#21 own the
-// transitions. CompanyID is required, OfferID optional (#20/#21).
+// Draft is an email draft (#6's `drafts` table). Unified: company + OPTIONAL
+// offer (OfferID stays NULL for a company-only draft). #20 owns generation,
+// #21 owns the approval lifecycle and the only send path — storage persists
+// the lifecycle + F13 binding fields faithfully and enforces no transitions.
+// Nullable columns are pointer types so NULL stays NULL.
 type Draft struct {
-	ID             string
-	Revision       int
-	CompanyID      string
-	OfferID        string
-	Recipient      string
-	Subject        string
-	Body           string
-	Language       Language
-	ApprovalStatus DraftStatus
-	CreatedAt      time.Time
-	UpdatedAt      time.Time
+	ID                int64
+	CompanyID         int64
+	OfferID           *int64
+	Recipient         string
+	Subject           string
+	Body              string
+	Language          Language
+	Status            DraftStatus
+	Revision          int
+	HumanTouched      bool
+	EditedAt          *time.Time
+	ApprovedRevision  *int
+	ApprovedRecipient *string
+	SendAttempts      int
+	SentAt            *time.Time
+	LastError         *string
+	CreatedAt         time.Time
+	UpdatedAt         time.Time
 }
