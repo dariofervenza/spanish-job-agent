@@ -37,6 +37,11 @@ async fn run() -> Result<(), String> {
     let config_dir = config_path.parent().unwrap_or(Path::new(""));
     di::load_prompt_store(&config, config_dir).map_err(|error| error.to_string())?;
 
+    // Fail-fast: construct the model client (validates the endpoint + the
+    // api_key env ref) in BOTH modes — health never passes a config the
+    // server would reject. di is the ONLY construction site.
+    let engine = di::build(&config.model).map_err(|error| error.to_string())?;
+
     if health {
         // The health result is the CLI contract (stdout "ok"), not a log.
         println!("ok");
@@ -44,7 +49,7 @@ async fn run() -> Result<(), String> {
     }
 
     init_logging(settings.log_level);
-    let (addr, server_task) = di::serve(di::build(), &settings)
+    let (addr, server_task) = di::serve(engine, &settings)
         .await
         .map_err(|error| error.to_string())?;
     log::info!("base-engine listening on {addr}");

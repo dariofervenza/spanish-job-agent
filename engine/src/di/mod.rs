@@ -6,53 +6,87 @@ use std::collections::HashMap;
 use std::net::SocketAddr;
 use std::path::Path;
 use std::sync::Arc;
+use std::time::Duration;
 
 use strum::VariantArray as _;
 
 use crate::api::normalization::NormalizationServiceImpl;
 use crate::application::dispatcher::Dispatcher;
 use crate::application::normalization::NormalizationUseCase;
+use crate::domain::error::DomainError;
 use crate::domain::ports::AbstractJobStore;
 use crate::domain::ports::AbstractPromptSource;
 use crate::domain::ports::AbstractRawJobParser;
+use crate::domain::ports::ModelClientPort;
 use crate::domain::prompt::{PromptError, PromptStore, ResolvedPrompt};
 use crate::domain::task_type::TaskType;
 use crate::infrastructure::grpc_server;
 use crate::infrastructure::in_memory_job_store::InMemoryJobStore;
 use crate::infrastructure::json_job_parser::JsonJobParser;
+use crate::infrastructure::model_client::StrataModelClient;
 use crate::infrastructure::prompt_loader::FilePromptSource;
 use crate::settings::config::EngineSettings;
+use crate::settings::orchestrator_params::model::ModelSection;
 use crate::settings::orchestrator_params::model::TaskOverride;
 use crate::settings::orchestrator_params::Config;
+use crate::settings::secret::SecretRef;
 
-/// The composed engine: the dispatcher plus the transient store handle.
+/// Default per-request timeout for model calls. Generous: a 50K-output
+/// generation can be slow (spec #5 OQ-6 / builder decision #6).
+pub const DEFAULT_MODEL_TIMEOUT: Duration = Duration::from_secs(600);
+
+/// Default retry backoff unit for bounded retries on transient 429/5xx
+/// (spec #5 OQ-4 / builder decision #5).
+pub const DEFAULT_RETRY_BACKOFF: Duration = Duration::from_secs(1);
+
+/// The composed engine: the dispatcher, the transient store handle, and the
+/// model client.
 ///
 /// The `job_store` handle is the observation seam for store parity: tests
-/// clone it before [`serve`] consumes the engine.
+/// clone it before [`serve`] consumes the engine. The `model_client` is the
+/// `Arc<dyn ModelClientPort>` seam every AI capability reaches strata through.
 pub struct ComposedEngine {
     /// The application dispatcher every api call routes through.
     pub dispatcher: Dispatcher,
     /// The transient, in-memory job store (lost on process exit).
     pub job_store: Arc<dyn AbstractJobStore>,
+    /// The model client — constructed here, the ONLY construction site
+    /// (spec #1 req 6).
+    pub model_client: Arc<dyn ModelClientPort>,
 }
 
 /// Builds the object graph: real adapters into domain ports, into the
-/// normalization use case, into the dispatcher.
+/// normalization use case, into the dispatcher, and the model client from
+/// the `model` settings section.
 ///
-/// No settings value is consumed by any normalization adapter in this
-/// feature; settings drive startup through [`serve`].
-#[must_use]
-pub fn build() -> ComposedEngine {
+/// # Errors
+/// Propagates [`StrataModelClient::new`]'s [`DomainError`] (invalid endpoint
+/// or an unset/empty `api_key` env ref) — startup fails fast, sanitized (the
+/// message names the config field path, never a value or env name).
+pub fn build(model: &ModelSection) -> Result<ComposedEngine, DomainError> {
     let job_store: Arc<dyn AbstractJobStore> = Arc::new(InMemoryJobStore::new());
     let raw_job_parser: Arc<dyn AbstractRawJobParser> = Arc::new(JsonJobParser);
     let dispatcher = Dispatcher::new(NormalizationUseCase::new(
         raw_job_parser,
         Arc::clone(&job_store),
     ));
-    ComposedEngine {
+    // The `env:` grammar stays in settings/di — the client only ever sees a
+    // var NAME (or None), never the grammar itself.
+    let api_key_env = match &model.api_key {
+        SecretRef::Unset => None,
+        SecretRef::Env(name) => Some(name.as_str()),
+    };
+    let model_client: Arc<dyn ModelClientPort> = Arc::new(StrataModelClient::new(
+        &model.endpoint,
+        api_key_env,
+        DEFAULT_MODEL_TIMEOUT,
+        DEFAULT_RETRY_BACKOFF,
+    )?);
+    Ok(ComposedEngine {
         dispatcher,
         job_store,
-    }
+        model_client,
+    })
 }
 
 /// Builds the api service from the dispatcher and starts the gRPC server at

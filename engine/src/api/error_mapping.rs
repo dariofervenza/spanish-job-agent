@@ -1,7 +1,8 @@
 //! Maps typed domain errors to gRPC status codes per the contract table:
 //! validation → `INVALID_ARGUMENT`; `model_unavailable` → `UNAVAILABLE`;
 //! `model_timeout` → `DEADLINE_EXCEEDED`; `invalid_model_output` and
-//! `model_refused` → `INTERNAL` (meaningful message); unexpected
+//! `model_refused` → `INTERNAL` (meaningful message); `rate_limited` →
+//! `RESOURCE_EXHAUSTED` (the settled fifth model error, #5 OQ-5); unexpected
 //! infrastructure error → `INTERNAL` (generic message, never internals).
 
 use crate::domain::error::DomainError;
@@ -29,6 +30,9 @@ pub fn to_status(error: &DomainError) -> Status {
         // Both carry meaningful messages but share the INTERNAL code.
         DomainError::InvalidModelOutput { message } | DomainError::ModelRefused { message } => {
             Status::new(Code::Internal, message.clone())
+        }
+        DomainError::RateLimited { message } => {
+            Status::new(Code::ResourceExhausted, message.clone())
         }
         DomainError::Unexpected => Status::new(Code::Internal, error.to_string()),
     }

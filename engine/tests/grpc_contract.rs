@@ -12,6 +12,7 @@ use base_engine::infrastructure::grpc_server::start;
 use base_engine::infrastructure::in_memory_job_store::InMemoryJobStore;
 use base_engine::infrastructure::json_job_parser::JsonJobParser;
 use base_engine::settings::config::{EngineSettings, LogLevel};
+use base_engine::settings::orchestrator_params::model::ModelSection;
 use std::sync::Arc;
 use tonic::transport::Channel;
 use tonic::Code;
@@ -60,6 +61,15 @@ async fn round_trips_one_job() {
 // (cloned before `serve` consumes the engine) plus a connected client. The
 // settings are built directly: the strict schema rejects port 0 in a config
 // file (spec §rust_engine, 1-65535), and this test needs an ephemeral bind.
+fn test_model_section() -> ModelSection {
+    // Port 9 (discard) — never dialed by normalization tests; the model client
+    // is constructed by di but unused here.
+    ModelSection {
+        endpoint: "http://127.0.0.1:9/v1".to_string(),
+        ..Default::default()
+    }
+}
+
 async fn started() -> (
     Arc<dyn AbstractJobStore>,
     NormalizationServiceClient<Channel>,
@@ -68,7 +78,7 @@ async fn started() -> (
         listen: "127.0.0.1:0".to_string(),
         log_level: LogLevel::Info,
     };
-    let engine = build();
+    let engine = build(&test_model_section()).unwrap();
     let store: Arc<dyn AbstractJobStore> = Arc::clone(&engine.job_store);
     let (addr, _handle) = serve(engine, &settings).await.unwrap();
     let client = NormalizationServiceClient::connect(format!("http://{addr}"))

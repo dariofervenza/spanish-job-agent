@@ -9,7 +9,7 @@ const GENERIC_UNEXPECTED: &str = "internal engine error";
 
 /// A domain error raised by engine business logic.
 ///
-/// Validation errors and the four model-failure categories are expected
+/// Validation errors and the five model-failure categories are expected
 /// business errors and carry meaningful messages for the caller;
 /// [`DomainError::Unexpected`] carries no detail at all.
 #[derive(Clone, Debug)]
@@ -39,6 +39,13 @@ pub enum DomainError {
         /// Meaningful, caller-safe description of the refusal.
         message: String,
     },
+    /// The model endpoint rate-limited the request (HTTP 429) — the settled
+    /// fifth model error (#5 OQ-5), mapped to `RESOURCE_EXHAUSTED`, never
+    /// folded into [`DomainError::ModelRefused`].
+    RateLimited {
+        /// Meaningful, caller-safe description of the failure.
+        message: String,
+    },
     /// An unexpected failure whose details must never reach the caller.
     Unexpected,
 }
@@ -50,7 +57,8 @@ impl fmt::Display for DomainError {
             | Self::ModelUnavailable { message }
             | Self::ModelTimeout { message }
             | Self::InvalidModelOutput { message }
-            | Self::ModelRefused { message } => write!(formatter, "{message}"),
+            | Self::ModelRefused { message }
+            | Self::RateLimited { message } => write!(formatter, "{message}"),
             Self::Unexpected => write!(formatter, "{GENERIC_UNEXPECTED}"),
         }
     }
