@@ -1,7 +1,6 @@
-package domain
+package profile
 
 import (
-	"context"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -73,27 +72,4 @@ func TestDeveloperProfileCarriesTheFullSchema(t *testing.T) {
 	assert.Len(t, p.Cv, 1)
 	assert.Equal(t, "cv.pdf", p.Cv[0].Ref)
 	assert.Equal(t, "/owner/cv.pdf", p.Cv[0].Path)
-}
-
-// stubCvExtractor proves the CV port is implementable from outside the domain
-// package (#4 task 4's infrastructure adapter implements it for real).
-type stubCvExtractor struct {
-	text string
-	err  error
-}
-
-func (s *stubCvExtractor) Extract(_ context.Context, _ string) (string, error) {
-	return s.text, s.err
-}
-
-var _ AbstractCvTextExtractor = (*stubCvExtractor)(nil)
-
-func TestCvExtractionErrorNamesClassAndPathButNoContent(t *testing.T) {
-	err := &CvExtractionError{Class: CvFailureCorrupt, Path: "/owner/cv.pdf"}
-	msg := err.Error()
-	assert.Contains(t, msg, "corrupt")
-	assert.Contains(t, msg, "/owner/cv.pdf")
-	// The error carries class + path only — it holds no content field, so it
-	// provably cannot leak CV text (privacy rule 1).
-	assert.NotContains(t, msg, "SENTINEL")
 }

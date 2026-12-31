@@ -1,4 +1,8 @@
-package domain
+// Package ports holds every domain port boundary: the engine, CV-extraction,
+// profile-source, portal-connector, mailer and unit-of-work ports, plus the
+// eight storage repository ports (#6). Pure interfaces — the adapters live in
+// infrastructure; di is the only composition root.
+package ports
 
 import (
 	"context"

@@ -1,4 +1,6 @@
-package domain
+// Package research holds the ResearchRun aggregate — #6's `research_runs`
+// table (one daemon research cycle; #17 owns the semantics).
+package research
 
 import "time"
 
@@ -14,11 +16,12 @@ const (
 	RunFailed    RunStatus = "failed"
 )
 
-// ResearchRun is one daemon research cycle (#6's `research_runs` table; #17
-// owns the semantics). Error carries a SANITIZED class only (never internals);
+// Run is one daemon research cycle (#6's `research_runs` table; #17
+// owns the semantics; the domain root re-exports it as `ResearchRun` — the
+// spec's name). Error carries a SANITIZED class only (never internals);
 // Summary is opaque JSON counts text (#17 owns the shape). No updated_at
 // column — deliberate (#6 review minor note).
-type ResearchRun struct {
+type Run struct {
 	ID        int64
 	Status    RunStatus
 	StartedAt time.Time

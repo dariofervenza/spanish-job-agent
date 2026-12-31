@@ -1,4 +1,7 @@
-package domain
+// Package cvref holds the ProfileCVRef aggregate — #6's `profile_cv_refs`
+// table: the profile's CV references (path + content hash + format).
+// References only — never CV text (#4 re-extracts per startup).
+package cvref
 
 import "time"
 

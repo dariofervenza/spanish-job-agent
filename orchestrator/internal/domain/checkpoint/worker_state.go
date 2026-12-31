@@ -1,4 +1,7 @@
-package domain
+// Package checkpoint holds the WorkerState aggregate — #6's `worker_state`
+// table (one daemon checkpoint row per portal AND the reserved '#'-prefixed
+// non-portal keys; #17 owns the cadence + semantics).
+package checkpoint
 
 import "time"
 

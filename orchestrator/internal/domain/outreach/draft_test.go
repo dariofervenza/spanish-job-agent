@@ -1,4 +1,4 @@
-package domain
+package outreach
 
 import (
 	"testing"

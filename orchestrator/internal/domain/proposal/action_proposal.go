@@ -1,4 +1,6 @@
-package domain
+// Package proposal holds the ActionProposal aggregate — #6's
+// `action_proposals` audit table (#10 owns the allowlist + gate).
+package proposal
 
 import "time"
 

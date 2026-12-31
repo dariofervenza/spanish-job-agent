@@ -84,6 +84,7 @@ These are the load-bearing guarantees, each proven by a named test in the releva
 10. **The graph (#22) is read-only + query-time** — no materialized edges (#6 OQ-11), no writes, deterministic (no model calls).
 11. **The GUI (#23) never sends, never drives the daemon, never rebuilds a service** — it binds the same dispatcher use cases; #21 remains the only send path.
 12. **No mocks / no fake data in production; zero live calls in the automated suite** (fakes + a real temp SQLite + local fake servers; production hits real portals/strata/Gmail).
+13. **Multi-write use cases run in ONE unit of work (#6)** — the application service gets the UoW from its factory, `Begin`s, `defer Close`s, CHECKS every operation's error and returns early on it, and `Commit`s exactly once at the end. Repositories enlisted in a begun unit never commit on their own (the unit owns commit/rollback), so a failure mid-use-case rolls back every earlier write — two writes are atomic together, and "commit after the first" cannot happen. Standalone repositories (the ports di injects) commit per write: fine for single-write flows, but two standalone calls are NOT atomic across calls. Inside a unit use ONLY the unit's repositories (`uow.X()`); mixing in a di repository breaks the unit's atomicity. The lifecycle + rollback semantics are pinned by `internal/infrastructure/sqlite/uow_test.go`; the consumption sketch lives in `orchestrator/README.md` ("Unit of work") and spec #6's Amendments §7. (#12/#17 are the first consumers.)
 
 ---
 

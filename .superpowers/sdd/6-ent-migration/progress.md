@@ -131,3 +131,65 @@ TestResearchRunLifecycle). gocognit@15 now clean on all migration code.
   locations after a refresh, they are either these two or counting differences —
   owner to paste the list if they want those flattened too.
 
+## Ruling: action_type stays a plain string (2026-12-31, owner question)
+
+Owner asked whether action_proposals.action_type should be an enum (the 5-action
+set is real — #10 spec pins shortlist_offer/discard_offer/mark_offer_applied/
+request_company_research/propose_draft as a FIXED gate constant; #10's Rust gate
+is unimplemented, so no Rust enum exists yet). RULING: string, deliberately.
+#10's key rule: an unknown action_type is a DENIAL, never a parse error, and
+EVERY proposal (allowed AND denied) persists to the audit table ("an unattended
+run must be observable") — an Ent enum of the 5 values would make a denied
+unknown-type row unwritable and break that guarantee. #6's DDL deliberately had
+no CHECK on action_type (unlike format/gate_decision/outcome, closed sets where
+"unknown" is never stored). Schema rule now stated: closed value sets -> typed
+Ent enums; open audit vocabulary -> string (action_type, sanitized error/
+outcome_notes/gate_reason classes). Membership checking is #10's gate's job
+(Rust constant, tested against #10 spec); mirroring the 5 into Go would create
+a drifting second source for a set changed only by spec change.
+
+## Example-rows reminder doc (2026-12-31, owner request)
+
+docs/specs/6.storage.examples.md — the dummy-but-real JSON example row per
+table (companion to the spec, following the <spec>.<suffix>.md convention used
+by 6.storage.spec_review.md), with the legend (enum value sets, repo-derived
+columns, JSON-text columns, FK/index audit summary, the action_type-is-a-string
+ruling). Verified: JSON parses, 8 tables, column counts match ent/schema. The
+spec's Schema section carries a one-line pointer to it. Manual sync note in the
+doc header: schema changes must update the examples (the schema is the contract,
+the doc is the reminder).
+
+
+## Domain reorg: concept folders + ports/ (2026-12-31, owner request)
+
+Owner: too many free files at the domain root; organize like the Rust engine's
+domain/; ALL ports in a ports/ folder. Executed (safe-refactor: baseline green
+before, same proof after):
+- NEW folders: ports/ (ports.go + storage_ports.go + both pin tests — every
+  port boundary), proposal/ (ActionProposal), research/ (ResearchRun→Run +
+  RunStatus), checkpoint/ (WorkerState), cvref/ (ProfileCVRef).
+- Tests relocated to their concepts (house co-location rule):
+  discretion_test→discretion/ (Policy/NewPolicy local names, profile-qualified
+  fixtures, WalkDir root ../../→../../../ for the new depth),
+  draft_test→outreach/, profile_test→profile/ (SPLIT: schema test stays; the
+  CV-port fake stubCvExtractor → ports/ports_test.go; the CvExtractionError
+  test → errors_test.go at the root).
+- ROOT keeps only: doc.go, aliases.go, errors.go + errors_test.go (cross-concept
+  taxonomy — the Rust engine keeps domain/error.rs at the root), and the three
+  cross-cutting pin tests (aggregates_test, storage_aggregates_test,
+  status_enums_test — they pin surfaces spanning several concepts).
+- research.ResearchRun → research.Run (revive stutter rule); aliases.go keeps
+  `domain.ResearchRun` so the spec's name survives; every moved type + all 14
+  ports re-exported from aliases.go → the domain.X surface is unchanged and
+  infrastructure had zero ripple.
+- Gates: lint 7/7, tests 4/4, gofmt clean.
+
+## UoW consumption rule in the handoff (2026-12-31, owner question)
+
+Owner asked whether the UoW consumption pattern (factory → Begin → defer Close →
+checked ops → Commit) is documented for future consumers (#12/#17). It existed in
+uow.go's doc comment, the README tutorial, and spec #6 Amendments §7 — but NOT in
+docs/HANDOFF.md §3 (the implementer's spine). Added invariant #13: multi-write
+use cases run in one unit; enlisted repositories never commit; standalone repos
+commit per write (not atomic across calls); inside a unit use only the unit's
+repositories.

@@ -1,4 +1,4 @@
-package domain
+package discretion
 
 import (
 	"fmt"
@@ -8,17 +8,18 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/dariofervenza/spanish-job-agent/orchestrator/internal/domain/profile"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
 // fixtureA — employed; employer enforced implicitly; four explicit entries
 // (one with an empty name that must be skipped by the name rule).
-func fixtureA() *DiscretionPolicy {
-	return NewDiscretionPolicy(&DeveloperProfile{
-		EmploymentStatus: EmploymentStatus{CurrentlyEmployed: true,
-			CurrentEmployer: OrgEntry{Name: "Acme", Domains: []string{"acme.com"}}},
-		Discretion: Discretion{ExcludedOrganizations: []OrgEntry{
+func fixtureA() *Policy {
+	return NewPolicy(&profile.DeveloperProfile{
+		EmploymentStatus: profile.EmploymentStatus{CurrentlyEmployed: true,
+			CurrentEmployer: profile.OrgEntry{Name: "Acme", Domains: []string{"acme.com"}}},
+		Discretion: profile.Discretion{ExcludedOrganizations: []profile.OrgEntry{
 			{Name: "Acme Systems", Domains: []string{"acme.io"}},        // [0]
 			{Name: "Northwind", Domains: []string{"northwind.example"}}, // [1]
 			{Name: "Go"}, // [2]
@@ -82,9 +83,9 @@ func TestDiscretionMatchingTable(t *testing.T) {
 
 // fixtureB — NOT employed; one explicit entry. Tests bidirectional name
 // matching, the reverse dot-boundary direction, and normalization.
-func fixtureB() *DiscretionPolicy {
-	return NewDiscretionPolicy(&DeveloperProfile{
-		Discretion: Discretion{ExcludedOrganizations: []OrgEntry{
+func fixtureB() *Policy {
+	return NewPolicy(&profile.DeveloperProfile{
+		Discretion: profile.Discretion{ExcludedOrganizations: []profile.OrgEntry{
 			{Name: "Acme Systems", Domains: []string{"careers.acme.com"}}, // [0]
 		}},
 	})
@@ -107,9 +108,9 @@ func TestBidirectionalNameAndReverseDomain(t *testing.T) {
 // TestNoImplicitEmployerWhenNotEmployed pins fixture C: employer data present
 // but currently_employed: false ⇒ NO implicit employer rule.
 func TestNoImplicitEmployerWhenNotEmployed(t *testing.T) {
-	policy := NewDiscretionPolicy(&DeveloperProfile{
-		EmploymentStatus: EmploymentStatus{CurrentlyEmployed: false,
-			CurrentEmployer: OrgEntry{Name: "Acme", Domains: []string{"acme.com"}}},
+	policy := NewPolicy(&profile.DeveloperProfile{
+		EmploymentStatus: profile.EmploymentStatus{CurrentlyEmployed: false,
+			CurrentEmployer: profile.OrgEntry{Name: "Acme", Domains: []string{"acme.com"}}},
 	})
 	assert.False(t, policy.Check(OrganizationRef{Name: "Acme Corp", Domains: []string{"acme.com"}}).Excluded,
 		"currently_employed: false must not enforce the employer")
@@ -144,7 +145,7 @@ func TestExclusionMatchingLivesOnlyInDomainPackage(t *testing.T) {
 	// construction, not the `excluded_organizations[i]` text — the loader
 	// legitimately emits that text inside FIELD-PATH error messages, which
 	// privacy rule 1 explicitly allows.)
-	err := filepath.WalkDir("../../", func(path string, d fs.DirEntry, err error) error {
+	err := filepath.WalkDir("../../../", func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}

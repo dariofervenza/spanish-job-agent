@@ -1,6 +1,16 @@
-package domain
+package ports
 
-import "context"
+import (
+	"context"
+
+	"github.com/dariofervenza/spanish-job-agent/orchestrator/internal/domain/checkpoint"
+	"github.com/dariofervenza/spanish-job-agent/orchestrator/internal/domain/company"
+	"github.com/dariofervenza/spanish-job-agent/orchestrator/internal/domain/cvref"
+	"github.com/dariofervenza/spanish-job-agent/orchestrator/internal/domain/jobs"
+	"github.com/dariofervenza/spanish-job-agent/orchestrator/internal/domain/outreach"
+	"github.com/dariofervenza/spanish-job-agent/orchestrator/internal/domain/proposal"
+	"github.com/dariofervenza/spanish-job-agent/orchestrator/internal/domain/research"
+)
 
 // The eight storage repository ports (#6). Conventions pinned for every port:
 // ctx first; entities by value; List* methods return []T ordered by id
@@ -22,9 +32,9 @@ import "context"
 // updates the row, never duplicates it. Consumers: ingest #12, research #9,
 // the daemon #17.
 type AbstractCompanyRepository interface {
-	Upsert(ctx context.Context, c Company) (Company, error)
-	GetByID(ctx context.Context, id int64) (Company, error)
-	List(ctx context.Context) ([]Company, error)
+	Upsert(ctx context.Context, c company.Company) (company.Company, error)
+	GetByID(ctx context.Context, id int64) (company.Company, error)
+	List(ctx context.Context) ([]company.Company, error)
 }
 
 // AbstractOfferRepository persists offers (#6's offers table). Upsert dedups
@@ -34,10 +44,10 @@ type AbstractCompanyRepository interface {
 // status/score/score_rationale/first_seen_at. Consumers: ingest #12, the
 // connectors #13–#16, scoring #8, the daemon #17.
 type AbstractOfferRepository interface {
-	Upsert(ctx context.Context, o Offer) (Offer, error)
-	GetByID(ctx context.Context, id int64) (Offer, error)
-	ListByStatus(ctx context.Context, status OfferStatus) ([]Offer, error)
-	ListByCompany(ctx context.Context, companyID int64) ([]Offer, error)
+	Upsert(ctx context.Context, o jobs.Offer) (jobs.Offer, error)
+	GetByID(ctx context.Context, id int64) (jobs.Offer, error)
+	ListByStatus(ctx context.Context, status jobs.OfferStatus) ([]jobs.Offer, error)
+	ListByCompany(ctx context.Context, companyID int64) ([]jobs.Offer, error)
 }
 
 // AbstractDraftRepository persists drafts (#6's drafts table). Create inserts
@@ -46,10 +56,10 @@ type AbstractOfferRepository interface {
 // persists faithfully and enforces nothing. Consumers: drafting #20, the
 // approval/send workflow #21, review #18.
 type AbstractDraftRepository interface {
-	Create(ctx context.Context, d Draft) (Draft, error)
-	GetByID(ctx context.Context, id int64) (Draft, error)
-	Update(ctx context.Context, d Draft) (Draft, error)
-	ListByStatus(ctx context.Context, status DraftStatus) ([]Draft, error)
+	Create(ctx context.Context, d outreach.Draft) (outreach.Draft, error)
+	GetByID(ctx context.Context, id int64) (outreach.Draft, error)
+	Update(ctx context.Context, d outreach.Draft) (outreach.Draft, error)
+	ListByStatus(ctx context.Context, status outreach.DraftStatus) ([]outreach.Draft, error)
 }
 
 // AbstractOutreachRepository persists contacts (#6's contacts table). Upsert
@@ -58,10 +68,10 @@ type AbstractDraftRepository interface {
 // tracked contact), and lifecycle/tracking fields are preserved. Consumers:
 // research #9 (F12 contacts), tracking #19, send #21.
 type AbstractOutreachRepository interface {
-	Upsert(ctx context.Context, c Contact) (Contact, error)
-	GetByID(ctx context.Context, id int64) (Contact, error)
-	ListByCompany(ctx context.Context, companyID int64) ([]Contact, error)
-	ListByStatus(ctx context.Context, status ContactStatus) ([]Contact, error)
+	Upsert(ctx context.Context, c outreach.Contact) (outreach.Contact, error)
+	GetByID(ctx context.Context, id int64) (outreach.Contact, error)
+	ListByCompany(ctx context.Context, companyID int64) ([]outreach.Contact, error)
+	ListByStatus(ctx context.Context, status outreach.ContactStatus) ([]outreach.Contact, error)
 }
 
 // AbstractResearchRunRepository persists research runs (#6's research_runs
@@ -70,12 +80,12 @@ type AbstractOutreachRepository interface {
 // path (#17), never autonomously by storage on open. Consumers: the daemon
 // #17, review #18.
 type AbstractResearchRunRepository interface {
-	Start(ctx context.Context) (ResearchRun, error)
-	Complete(ctx context.Context, id int64, summary string) (ResearchRun, error)
-	Fail(ctx context.Context, id int64, cause string) (ResearchRun, error)
+	Start(ctx context.Context) (research.Run, error)
+	Complete(ctx context.Context, id int64, summary string) (research.Run, error)
+	Fail(ctx context.Context, id int64, cause string) (research.Run, error)
 	RecoverStale(ctx context.Context) (int64, error)
-	GetByID(ctx context.Context, id int64) (ResearchRun, error)
-	List(ctx context.Context) ([]ResearchRun, error)
+	GetByID(ctx context.Context, id int64) (research.Run, error)
+	List(ctx context.Context) ([]research.Run, error)
 }
 
 // AbstractWorkerStateRepository persists daemon checkpoints (#6's
@@ -86,8 +96,8 @@ type AbstractResearchRunRepository interface {
 // fact) plus a repository-stamped updated_at. Consumers: the daemon #17,
 // the connector framework #11.
 type AbstractWorkerStateRepository interface {
-	Get(ctx context.Context, portal string) (WorkerState, error)
-	Save(ctx context.Context, s WorkerState) (WorkerState, error)
+	Get(ctx context.Context, portal string) (checkpoint.WorkerState, error)
+	Save(ctx context.Context, s checkpoint.WorkerState) (checkpoint.WorkerState, error)
 }
 
 // AbstractProfileCVRefRepository persists profile CV references (#6's
@@ -96,8 +106,8 @@ type AbstractWorkerStateRepository interface {
 // repository has no CV-text column and never reads a CV file. Consumers:
 // profile #4, ingestion #12, the daemon #17.
 type AbstractProfileCVRefRepository interface {
-	Upsert(ctx context.Context, r ProfileCVRef) (ProfileCVRef, error)
-	List(ctx context.Context) ([]ProfileCVRef, error)
+	Upsert(ctx context.Context, r cvref.ProfileCVRef) (cvref.ProfileCVRef, error)
+	List(ctx context.Context) ([]cvref.ProfileCVRef, error)
 }
 
 // AbstractActionProposalRepository persists the action-proposal audit trail
@@ -105,6 +115,6 @@ type AbstractProfileCVRefRepository interface {
 // legal (#10's non-run proposals); a denied row has no outcome. Consumers:
 // proposals #10, review #18, the daemon #17.
 type AbstractActionProposalRepository interface {
-	Create(ctx context.Context, p ActionProposal) (ActionProposal, error)
-	ListByRun(ctx context.Context, runID int64) ([]ActionProposal, error)
+	Create(ctx context.Context, p proposal.ActionProposal) (proposal.ActionProposal, error)
+	ListByRun(ctx context.Context, runID int64) ([]proposal.ActionProposal, error)
 }
