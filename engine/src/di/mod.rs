@@ -15,9 +15,9 @@ use crate::application::dispatcher::Dispatcher;
 use crate::application::normalization::NormalizationUseCase;
 use crate::domain::error::DomainError;
 use crate::domain::ports::AbstractJobStore;
+use crate::domain::ports::AbstractModelClient;
 use crate::domain::ports::AbstractPromptSource;
 use crate::domain::ports::AbstractRawJobParser;
-use crate::domain::ports::ModelClientPort;
 use crate::domain::prompt::{PromptError, PromptStore, ResolvedPrompt};
 use crate::domain::vocabulary::task_type::TaskType;
 use crate::infrastructure::grpc_server;
@@ -44,7 +44,7 @@ pub const DEFAULT_RETRY_BACKOFF: Duration = Duration::from_secs(1);
 ///
 /// The `job_store` handle is the observation seam for store parity: tests
 /// clone it before [`serve`] consumes the engine. The `model_client` is the
-/// `Arc<dyn ModelClientPort>` seam every AI capability reaches strata through.
+/// `Arc<dyn AbstractModelClient>` seam every AI capability reaches strata through.
 pub struct ComposedEngine {
     /// The application dispatcher every api call routes through.
     pub dispatcher: Dispatcher,
@@ -52,7 +52,7 @@ pub struct ComposedEngine {
     pub job_store: Arc<dyn AbstractJobStore>,
     /// The model client — constructed here, the ONLY construction site
     /// (spec #1 req 6).
-    pub model_client: Arc<dyn ModelClientPort>,
+    pub model_client: Arc<dyn AbstractModelClient>,
 }
 
 /// Builds the object graph: real adapters into domain ports, into the
@@ -76,7 +76,7 @@ pub fn build(model: &ModelSection) -> Result<ComposedEngine, DomainError> {
         SecretRef::Unset => None,
         SecretRef::Env(name) => Some(name.as_str()),
     };
-    let model_client: Arc<dyn ModelClientPort> = Arc::new(StrataModelClient::new(
+    let model_client: Arc<dyn AbstractModelClient> = Arc::new(StrataModelClient::new(
         &model.endpoint,
         api_key_env,
         DEFAULT_MODEL_TIMEOUT,

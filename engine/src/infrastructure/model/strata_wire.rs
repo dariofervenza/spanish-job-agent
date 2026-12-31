@@ -1,131 +1,20 @@
 //! The single wire switch-point for strata: request encoding (only-set params),
 //! response parsing, and a sanitized endpoint-error summary. All OQ-9 wire
-//! decisions live here. Pure codec — typed errors, no I/O, no logging.
+//! decisions live here. Pure codec — typed errors, no I/O, no logging. The wire
+//! DTOs it encodes and parses live in [`super::wire_models`].
 
 use std::collections::BTreeMap;
 
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 
 use crate::domain::error::DomainError;
 use crate::domain::model::completions::{Completion, CompletionRequest, Usage};
 use crate::domain::model::messages::{MessageRole, ToolCall, ToolDefinition};
-
-// --- request wire DTOs (only-set params are absent as keys) ---
-
-#[derive(Serialize)]
-struct WireRequest {
-    model: String,
-    messages: Vec<WireMessage>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    temperature: Option<f64>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    top_p: Option<f64>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    top_k: Option<i64>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    min_p: Option<f64>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    presence_penalty: Option<f64>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    repetition_penalty: Option<f64>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    reasoning: Option<WireReasoning>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    max_tokens: Option<i64>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    tools: Option<Vec<WireTool>>,
-    stream: bool,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    stream_options: Option<WireStreamOptions>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    chat_template_kwargs: Option<WireChatTemplateKwargs>,
-}
-
-#[derive(Serialize)]
-struct WireStreamOptions {
-    include_usage: bool,
-}
-
-#[derive(Serialize)]
-struct WireChatTemplateKwargs {
-    enable_thinking: bool,
-}
-
-#[derive(Serialize)]
-struct WireMessage {
-    role: String,
-    content: String,
-}
-
-#[derive(Serialize)]
-struct WireReasoning {
-    effort: String,
-}
-
-#[derive(Serialize)]
-struct WireTool {
-    #[serde(rename = "type")]
-    tool_type: String,
-    function: WireToolFunction,
-}
-
-#[derive(Serialize)]
-struct WireToolFunction {
-    name: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    description: Option<String>,
-    parameters: serde_json::Value,
-}
-
-// --- response wire DTOs (unknown fields ignored — servers add fields) ---
-
-#[derive(Deserialize)]
-struct WireCompletion {
-    choices: Vec<WireChoice>,
-    #[serde(default)]
-    usage: Option<WireUsage>,
-}
-
-#[derive(Deserialize)]
-struct WireChoice {
-    message: WireMessageOut,
-    #[serde(default)]
-    finish_reason: Option<String>,
-}
-
-#[derive(Deserialize)]
-struct WireMessageOut {
-    #[serde(default)]
-    content: Option<String>,
-    #[serde(default)]
-    tool_calls: Option<Vec<WireToolCall>>,
-    #[serde(default)]
-    refusal: Option<String>,
-    #[serde(default)]
-    reasoning_content: Option<String>,
-}
-
-#[derive(Deserialize)]
-struct WireToolCall {
-    id: String,
-    function: WireFunctionOut,
-}
-
-#[derive(Deserialize)]
-struct WireFunctionOut {
-    name: String,
-    arguments: String,
-}
-
-#[derive(Deserialize)]
-struct WireUsage {
-    #[serde(default, rename = "prompt_tokens")]
-    prompt: Option<u64>,
-    #[serde(default, rename = "completion_tokens")]
-    completion: Option<u64>,
-    #[serde(default, rename = "total_tokens")]
-    total: Option<u64>,
-}
+use crate::infrastructure::model::wire_models::{
+    WireAssistantToolCall, WireChatTemplateKwargs, WireChoice, WireChunk, WireChunkChoice,
+    WireCompletion, WireDelta, WireDeltaFn, WireMessage, WireMessageOut, WireReasoning,
+    WireRequest, WireStreamOptions, WireTool, WireToolCallFn, WireToolFunction,
+};
 
 // --- the codec ---
 
@@ -149,6 +38,8 @@ pub(crate) fn encode_request(
             .map(|m| WireMessage {
                 role: role_wire(&m.role).to_string(),
                 content: m.content.clone(),
+                tool_call_id: m.tool_call_id.clone(),
+                tool_calls: wire_assistant_tool_calls(&m.tool_calls),
             })
             .collect(),
         temperature: request.sampling.temperature,
@@ -195,6 +86,27 @@ fn wire_tools(tools: &[ToolDefinition]) -> Result<Option<Vec<WireTool>>, DomainE
         });
     }
     Ok(Some(out))
+}
+
+/// Maps the assistant's prior tool calls to the request wire shape; `None` when
+/// empty so the `tool_calls` key is absent (only-set params).
+fn wire_assistant_tool_calls(calls: &[ToolCall]) -> Option<Vec<WireAssistantToolCall>> {
+    if calls.is_empty() {
+        return None;
+    }
+    Some(
+        calls
+            .iter()
+            .map(|c| WireAssistantToolCall {
+                id: c.id.clone(),
+                tool_type: "function".to_string(),
+                function: WireToolCallFn {
+                    name: c.function_name.clone(),
+                    arguments: c.arguments_json.clone(),
+                },
+            })
+            .collect(),
+    )
 }
 
 fn role_wire(role: &MessageRole) -> &'static str {
@@ -296,50 +208,7 @@ pub(crate) fn error_summary(body: &str) -> Option<String> {
     Some(summary.chars().take(200).collect())
 }
 
-// --- streaming: chunk DTOs + accumulator ---
-
-#[derive(Deserialize)]
-struct WireChunk {
-    #[serde(default)]
-    choices: Vec<WireChunkChoice>,
-    #[serde(default)]
-    usage: Option<WireUsage>,
-}
-
-#[derive(Deserialize)]
-struct WireChunkChoice {
-    #[serde(default)]
-    delta: WireDelta,
-    #[serde(default)]
-    finish_reason: Option<String>,
-}
-
-#[derive(Deserialize, Default)]
-struct WireDelta {
-    #[serde(default)]
-    content: Option<String>,
-    #[serde(default)]
-    tool_calls: Option<Vec<WireDeltaToolCall>>,
-    #[serde(default)]
-    reasoning_content: Option<String>,
-}
-
-#[derive(Deserialize)]
-struct WireDeltaToolCall {
-    index: usize,
-    #[serde(default)]
-    id: Option<String>,
-    #[serde(default)]
-    function: Option<WireDeltaFn>,
-}
-
-#[derive(Deserialize)]
-struct WireDeltaFn {
-    #[serde(default)]
-    name: Option<String>,
-    #[serde(default)]
-    arguments: Option<String>,
-}
+// --- streaming: accumulator ---
 
 fn parse_chunk(json: &str) -> Result<WireChunk, DomainError> {
     serde_json::from_str(json).map_err(|e| DomainError::InvalidModelOutput {

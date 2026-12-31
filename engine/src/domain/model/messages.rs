@@ -22,6 +22,15 @@ pub struct Message {
     pub role: MessageRole,
     /// The message text.
     pub content: String,
+    /// `tool` role only: the id of the tool call this result answers. `OpenAI`
+    /// requires it on a tool message, and strata's chat template drops a tool
+    /// result it cannot correlate with a call (probe-confirmed) — without it the
+    /// round-trip silently fails. `None` for every other role.
+    pub tool_call_id: Option<String>,
+    /// `assistant` role only: the tool calls the assistant requested, echoed
+    /// back on the next turn so the model sees its own prior calls. Empty for
+    /// every other role.
+    pub tool_calls: Vec<ToolCall>,
 }
 
 /// An OpenAI-style function/tool schema the model may call.

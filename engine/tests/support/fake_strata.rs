@@ -41,8 +41,14 @@ pub struct Resp {
     content_type: String,
     body: String,
     sse_frames: Vec<String>,
+    /// Raw SSE byte chunks (each written as one HTTP chunk and flushed alone).
+    /// When `Some`, the body is these bytes verbatim so a test controls the exact
+    /// wire bytes — a mid-character split, `data:` without a space, pacing.
+    sse_raw: Option<Vec<Vec<u8>>>,
     delay_before_millis: u64,
     close_after_frames: bool,
+    /// Pause between raw SSE chunks (the idle-timeout test knob).
+    chunk_delay_millis: u64,
 }
 
 impl Resp {
@@ -54,8 +60,10 @@ impl Resp {
             content_type: "application/json".into(),
             body: body.into(),
             sse_frames: Vec::new(),
+            sse_raw: None,
             delay_before_millis: 0,
             close_after_frames: false,
+            chunk_delay_millis: 0,
         }
     }
 
@@ -67,8 +75,10 @@ impl Resp {
             content_type: "application/json".into(),
             body: body.into(),
             sse_frames: Vec::new(),
+            sse_raw: None,
             delay_before_millis: 0,
             close_after_frames: false,
+            chunk_delay_millis: 0,
         }
     }
 
@@ -81,8 +91,10 @@ impl Resp {
             content_type: "text/event-stream".into(),
             body: String::new(),
             sse_frames: frames.iter().map(|f| (*f).to_string()).collect(),
+            sse_raw: None,
             delay_before_millis: 0,
             close_after_frames: false,
+            chunk_delay_millis: 0,
         }
     }
 
@@ -98,6 +110,31 @@ impl Resp {
     #[must_use]
     pub fn close_early(mut self) -> Resp {
         self.close_after_frames = true;
+        self
+    }
+
+    /// An SSE response delivered as the given RAW byte chunks: each chunk is
+    /// framed as one HTTP chunk and flushed on its own, so the client observes
+    /// them as separate `bytes_stream` items. Gives a test exact control over the
+    /// wire bytes — a mid-character split, `data:` without a space, pacing.
+    #[must_use]
+    pub fn sse_raw(chunks: Vec<Vec<u8>>) -> Resp {
+        Resp {
+            code: 200,
+            content_type: "text/event-stream".into(),
+            body: String::new(),
+            sse_frames: Vec::new(),
+            sse_raw: Some(chunks),
+            delay_before_millis: 0,
+            close_after_frames: false,
+            chunk_delay_millis: 0,
+        }
+    }
+
+    /// Pause `millis` between raw SSE chunks (pair with [`Resp::sse_raw`]).
+    #[must_use]
+    pub fn chunk_delay(mut self, millis: u64) -> Resp {
+        self.chunk_delay_millis = millis;
         self
     }
 }
@@ -305,6 +342,10 @@ fn serve(stream: &mut TcpStream, resp: &Resp) {
     if resp.delay_before_millis > 0 {
         thread::sleep(Duration::from_millis(resp.delay_before_millis));
     }
+    if let Some(chunks) = &resp.sse_raw {
+        serve_sse_raw(stream, resp, chunks);
+        return;
+    }
     if resp.sse_frames.is_empty() {
         let head = format!(
             "HTTP/1.1 {} {}\r\nContent-Type: {}\r\nContent-Length: {}\r\n\
@@ -339,6 +380,33 @@ fn serve(stream: &mut TcpStream, resp: &Resp) {
         let _ = stream.write_all(b"0\r\n\r\n");
         let _ = stream.flush();
     }
+}
+
+/// Writes a chunked SSE response from raw byte chunks: each chunk is framed and
+/// flushed separately (optionally paused by `chunk_delay_millis`) so the client
+/// sees them as distinct reads, then the terminating chunk closes the stream.
+fn serve_sse_raw(stream: &mut TcpStream, resp: &Resp, chunks: &[Vec<u8>]) {
+    let head = format!(
+        "HTTP/1.1 {} {}\r\nContent-Type: {}\r\nCache-Control: no-cache\r\n\
+         Transfer-Encoding: chunked\r\nConnection: close\r\n\r\n",
+        resp.code,
+        reason_phrase(resp.code),
+        resp.content_type,
+    );
+    let _ = stream.write_all(head.as_bytes());
+    let _ = stream.flush();
+    for (i, chunk) in chunks.iter().enumerate() {
+        if i > 0 && resp.chunk_delay_millis > 0 {
+            thread::sleep(Duration::from_millis(resp.chunk_delay_millis));
+        }
+        let framed = format!("{:X}\r\n", chunk.len());
+        let _ = stream.write_all(framed.as_bytes());
+        let _ = stream.write_all(chunk);
+        let _ = stream.write_all(b"\r\n");
+        let _ = stream.flush();
+    }
+    let _ = stream.write_all(b"0\r\n\r\n");
+    let _ = stream.flush();
 }
 
 /// A minimal HTTP reason phrase for the statuses the suite uses.

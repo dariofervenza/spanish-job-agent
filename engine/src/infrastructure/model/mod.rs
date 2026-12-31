@@ -3,3 +3,4 @@
 
 pub mod model_client;
 pub(crate) mod strata_wire;
+pub(crate) mod wire_models;

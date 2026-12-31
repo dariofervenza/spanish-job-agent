@@ -11,7 +11,7 @@ use crate::domain::vocabulary::task_type::TaskType;
 /// chat-completions protocol; the port carries plain value types only (no
 /// serde/HTTP/runtime beyond the async signature itself).
 #[async_trait::async_trait]
-pub trait ModelClientPort: Send + Sync {
+pub trait AbstractModelClient: Send + Sync {
     /// One unary completion for the resolved request.
     ///
     /// # Errors

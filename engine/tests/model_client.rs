@@ -6,7 +6,7 @@ pub mod fake_strata;
 use base_engine::domain::error::DomainError;
 use base_engine::domain::model::completions::CompletionRequest;
 use base_engine::domain::model::inference::ReasoningSetting;
-use base_engine::domain::model::messages::{Message, MessageRole, ToolDefinition};
+use base_engine::domain::model::messages::{Message, MessageRole, ToolCall, ToolDefinition};
 use base_engine::infrastructure::model::model_client::StrataModelClient;
 use base_engine::settings::orchestrator_params::model::ModelSection;
 use base_engine::settings::secret::SecretRef;
@@ -26,10 +26,14 @@ fn request() -> CompletionRequest {
             Message {
                 role: MessageRole::System,
                 content: "sys".into(),
+                tool_call_id: None,
+                tool_calls: vec![],
             },
             Message {
                 role: MessageRole::User,
                 content: "hi".into(),
+                tool_call_id: None,
+                tool_calls: vec![],
             },
         ],
         ..Default::default()
@@ -269,7 +273,7 @@ async fn timeouts_are_not_retried() {
 }
 
 // --- streaming (acceptance 2) + the streaming×tool-call delta-assembly clause ---
-use base_engine::domain::ports::ModelClientPort; // for the port method (stream)
+use base_engine::domain::ports::AbstractModelClient; // for the port method (stream)
 
 #[tokio::test]
 async fn streamed_deltas_concatenate_to_the_canned_content() {
@@ -406,6 +410,8 @@ async fn multi_megabyte_payload_reaches_the_server_intact() {
     req.messages.push(Message {
         role: MessageRole::User,
         content: big.clone(),
+        tool_call_id: None,
+        tool_calls: vec![],
     });
     let fake = fake_strata::start(vec![Resp::json(CANNED)]);
     let client = client_at(fake.url());
@@ -601,7 +607,7 @@ fn model_section(endpoint: &str) -> ModelSection {
 async fn di_constructs_the_client_from_settings_and_it_reaches_the_fake() {
     let fake = fake_strata::start(vec![Resp::json(CANNED)]);
     let engine = base_engine::di::build(&model_section(fake.url())).unwrap();
-    // Through the Arc<dyn ModelClientPort> seam — the shape every capability uses.
+    // Through the Arc<dyn AbstractModelClient> seam — the shape every capability uses.
     let completion = engine.model_client.complete(request()).await.unwrap();
     assert_eq!(completion.content, "Hello from strata");
     assert_eq!(fake.captured().len(), 1);
@@ -627,4 +633,121 @@ fn di_build_fails_fast_on_invalid_endpoint_or_unset_env_ref() {
     };
     assert!(err.to_string().contains("model.api_key"));
     assert!(!err.to_string().contains("JA_TEST_STRATA_MISSING_DI"));
+}
+
+// --- review-fix regressions (2026-12-31): the four Feature 5 review findings ---
+
+#[tokio::test]
+async fn multibyte_char_split_across_chunks_is_not_corrupted() {
+    // Fix 1 (the must-fix): a multi-byte UTF-8 character can straddle two network
+    // chunks. Decoding each chunk on its own replaced the split character with
+    // U+FFFD ("ó" -> "??"). The client buffers RAW bytes and decodes only at event
+    // boundaries, so "ó" (C3 B3) reassembles intact.
+    let body =
+        serde_json::json!({"choices": [{"index": 0, "delta": {"content": "AóB"}}]}).to_string();
+    let event = format!("data: {body}\n\ndata: [DONE]\n\n");
+    let bytes = event.as_bytes();
+    // Split right between the two bytes of "ó" so the character straddles chunks.
+    let split = bytes.windows(2).position(|w| w == [0xC3, 0xB3]).unwrap() + 1;
+    let chunks = vec![bytes[..split].to_vec(), bytes[split..].to_vec()];
+    let fake = fake_strata::start(vec![Resp::sse_raw(chunks).chunk_delay(50)]);
+    let client = client_at(fake.url());
+    let mut deltas = Vec::new();
+    let completion = client
+        .stream(request(), &mut |d| deltas.push(d))
+        .await
+        .unwrap();
+    assert_eq!(completion.content, "AóB");
+    assert!(!completion.content.contains('\u{FFFD}'));
+    assert_eq!(deltas.concat(), "AóB");
+}
+
+#[tokio::test]
+async fn healthy_slow_stream_outlives_the_total_timeout() {
+    // Fix 2: reqwest's total `.timeout()` would kill this stream at the timeout
+    // even though it is healthy (a delta keeps arriving). The idle `.read_timeout()`
+    // resets per chunk, so a steady stream survives past the old total cap; only a
+    // genuine stall (no bytes for `timeout`) would fail. 4 deltas + [DONE] at 200ms
+    // spacing ≈ 800ms total — past the 600ms cap, with 200ms gaps well under it.
+    let delta = |ch: &str| {
+        serde_json::json!({"choices": [{"index": 0, "delta": {"content": ch}}]}).to_string()
+    };
+    let mut chunks: Vec<Vec<u8>> = ["a", "b", "c", "d"]
+        .iter()
+        .map(|c| format!("data: {}\n\n", delta(c)).into_bytes())
+        .collect();
+    chunks.push(b"data: [DONE]\n\n".to_vec());
+    let fake = fake_strata::start(vec![Resp::sse_raw(chunks).chunk_delay(200)]);
+    let client = StrataModelClient::new(
+        fake.url(),
+        None,
+        Duration::from_millis(600),
+        Duration::from_millis(10),
+    )
+    .unwrap();
+    let mut deltas = Vec::new();
+    let completion = client
+        .stream(request(), &mut |d| deltas.push(d))
+        .await
+        .unwrap();
+    assert_eq!(completion.content, "abcd");
+}
+
+#[tokio::test]
+async fn tool_round_trip_carries_ids_on_the_wire() {
+    // Fix 3: a multi-turn tool conversation must carry the assistant's prior
+    // tool_calls and each tool result's tool_call_id. Without them strata's chat
+    // template cannot correlate the result and silently drops it (probe-confirmed).
+    // Assert the request wire body preserves both.
+    let mut req = request();
+    req.messages.push(Message {
+        role: MessageRole::Assistant,
+        content: String::new(),
+        tool_call_id: None,
+        tool_calls: vec![ToolCall {
+            id: "call_1".into(),
+            function_name: "get_weather".into(),
+            arguments_json: "{}".into(),
+        }],
+    });
+    req.messages.push(Message {
+        role: MessageRole::Tool,
+        content: "{\"temp\": 20}".into(),
+        tool_call_id: Some("call_1".into()),
+        tool_calls: vec![],
+    });
+    let fake = fake_strata::start(vec![Resp::json(CANNED)]);
+    let client = client_at(fake.url());
+    client.complete(req).await.unwrap();
+    let body: serde_json::Value = serde_json::from_str(&fake.last().body).unwrap();
+    let msgs = body["messages"].as_array().unwrap();
+    assert_eq!(msgs[2]["role"], "assistant");
+    assert_eq!(msgs[2]["tool_calls"][0]["id"], "call_1");
+    assert_eq!(msgs[2]["tool_calls"][0]["type"], "function");
+    assert_eq!(msgs[2]["tool_calls"][0]["function"]["name"], "get_weather");
+    assert_eq!(msgs[2]["tool_calls"][0]["function"]["arguments"], "{}");
+    assert_eq!(msgs[3]["role"], "tool");
+    assert_eq!(msgs[3]["tool_call_id"], "call_1");
+}
+
+#[tokio::test]
+async fn sse_data_field_without_a_space_is_parsed() {
+    // Fix 4: the SSE spec allows `data:` with or without a leading space.
+    // OpenAI/strata send `data: `, but a spec-conformant server sending `data:{...}`
+    // must not be silently dropped. The first frame here uses `data:` (no space).
+    let body =
+        serde_json::json!({"choices": [{"index": 0, "delta": {"content": "hi"}}]}).to_string();
+    let chunks: Vec<Vec<u8>> = vec![
+        format!("data:{body}\n\n").into_bytes(),
+        b"data: [DONE]\n\n".to_vec(),
+    ];
+    let fake = fake_strata::start(vec![Resp::sse_raw(chunks)]);
+    let client = client_at(fake.url());
+    let mut deltas = Vec::new();
+    let completion = client
+        .stream(request(), &mut |d| deltas.push(d))
+        .await
+        .unwrap();
+    assert_eq!(completion.content, "hi");
+    assert_eq!(deltas.concat(), "hi");
 }

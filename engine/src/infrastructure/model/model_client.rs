@@ -11,7 +11,7 @@ use tokio_stream::StreamExt as _;
 
 use crate::domain::error::DomainError;
 use crate::domain::model::completions::{Completion, CompletionRequest};
-use crate::domain::ports::ModelClientPort;
+use crate::domain::ports::AbstractModelClient;
 use crate::infrastructure::model::strata_wire;
 
 /// The strata model client. Stateless: it persists nothing and holds no
@@ -60,8 +60,18 @@ impl StrataModelClient {
                 });
             }
         }
+        // Idle (read) timeout, not a total one. reqwest's `.timeout()` is a
+        // whole-request deadline that includes reading a streamed body, so a
+        // healthy long generation would be killed mid-stream. `.read_timeout()`
+        // bounds each read and resets on every chunk: a steady stream survives, a
+        // stalled one (no bytes for `timeout`) fails. Unary is effectively
+        // unchanged — the server is silent while generating, so an over-budget
+        // generation still raises ModelTimeout waiting for the first byte.
+        // `.connect_timeout()` keeps the connect phase bounded (the old total
+        // timeout bounded it implicitly).
         let http = reqwest::Client::builder()
-            .timeout(timeout)
+            .connect_timeout(timeout)
+            .read_timeout(timeout)
             .build()
             .map_err(|_| DomainError::Unexpected)?;
         Ok(Self {
@@ -186,15 +196,21 @@ impl StrataModelClient {
         }
         let mut byte_stream = response.bytes_stream();
         let mut accumulator = strata_wire::StreamAccumulator::new();
-        let mut buf = String::new();
+        // Buffer RAW bytes and decode only at complete-event boundaries. A
+        // multi-byte UTF-8 character can straddle two network chunks; decoding
+        // each chunk on its own would replace the split character with U+FFFD.
+        // `\n` (0x0A) never appears inside a multi-byte UTF-8 sequence, so
+        // splitting the byte buffer on the `\n\n` event separator cannot cut a
+        // character in half.
+        let mut buf: Vec<u8> = Vec::new();
         let mut saw_done = false;
         while let Some(item) = byte_stream.next().await {
             let bytes = item.map_err(|e| map_transport(&e))?;
-            buf.push_str(&String::from_utf8_lossy(&bytes));
-            while let Some(pos) = buf.find("\n\n") {
-                let event = buf[..pos].to_string();
+            buf.extend_from_slice(&bytes);
+            while let Some(pos) = buf.windows(2).position(|w| w == b"\n\n") {
+                let event = String::from_utf8_lossy(&buf[..pos]).into_owned();
                 buf.drain(..pos + 2);
-                let Some(payload) = event.lines().find_map(|l| l.strip_prefix("data: ")) else {
+                let Some(payload) = event.lines().find_map(sse_data_line) else {
                     continue;
                 };
                 if payload == "[DONE]" {
@@ -219,7 +235,7 @@ impl StrataModelClient {
 }
 
 #[async_trait]
-impl ModelClientPort for StrataModelClient {
+impl AbstractModelClient for StrataModelClient {
     async fn complete(&self, request: CompletionRequest) -> Result<Completion, DomainError> {
         self.run_complete(request).await
     }
@@ -309,4 +325,13 @@ enum AttemptFailure {
 /// Whether an HTTP status is in the transient retryable class (429 or 5xx).
 fn is_retryable_status(status: reqwest::StatusCode) -> bool {
     status == reqwest::StatusCode::TOO_MANY_REQUESTS || status.is_server_error()
+}
+
+/// The value of one SSE `data:` field: the text after `data:`, with a single
+/// optional leading space removed. The SSE spec allows `data:` with or without
+/// the space; OpenAI/strata always send it with one, but accepting both keeps
+/// the parser spec-conformant instead of silently dropping such a frame.
+fn sse_data_line(line: &str) -> Option<&str> {
+    line.strip_prefix("data:")
+        .map(|value| value.strip_prefix(' ').unwrap_or(value))
 }

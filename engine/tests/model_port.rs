@@ -1,9 +1,9 @@
-//! Port-shape tests: `ModelClientPort` is object-safe and a local fake can implement
+//! Port-shape tests: `AbstractModelClient` is object-safe and a local fake can implement
 //! it — the seam #3's resolution tests (acceptance 8) and every capability rely on.
 use async_trait::async_trait;
 use base_engine::domain::error::DomainError;
 use base_engine::domain::model::completions::{Completion, CompletionRequest};
-use base_engine::domain::ports::ModelClientPort;
+use base_engine::domain::ports::AbstractModelClient;
 use std::sync::{Arc, Mutex};
 
 #[derive(Default)]
@@ -12,7 +12,7 @@ struct RecordingFake {
 }
 
 #[async_trait]
-impl ModelClientPort for RecordingFake {
+impl AbstractModelClient for RecordingFake {
     async fn complete(&self, request: CompletionRequest) -> Result<Completion, DomainError> {
         self.requests.lock().unwrap().push(request);
         Ok(Completion {
@@ -37,7 +37,7 @@ impl ModelClientPort for RecordingFake {
 
 #[tokio::test]
 async fn fake_implements_the_port_behind_a_dyn_handle() {
-    let client: Arc<dyn ModelClientPort> = Arc::new(RecordingFake::default());
+    let client: Arc<dyn AbstractModelClient> = Arc::new(RecordingFake::default());
     let request = CompletionRequest {
         model: "qwen4".into(),
         ..Default::default()
